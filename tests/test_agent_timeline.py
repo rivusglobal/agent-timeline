@@ -30,6 +30,14 @@ class Timeline(unittest.TestCase):
         self.assertAlmostEqual(total["human wait"], 20 * 60 + 20, delta=1)  # the human read the PR for 20m20s
         self.assertAlmostEqual(total["async wait"], 14 * 60, delta=1)  # the background suite ran 14m
 
+    def test_terminal_headline_and_stdout_contract(self):
+        with tempfile.TemporaryDirectory() as d:
+            sample, out = Path(d, "s.jsonl"), Path(d, "t.html")
+            subprocess.run([sys.executable, str(ROOT / "scripts" / "make_sample.py"), str(sample)], check=True, capture_output=True)
+            run = subprocess.run([sys.executable, str(SCRIPT), str(sample), "--out", str(out)], check=True, capture_output=True, text=True)
+        self.assertEqual(run.stdout.strip(), str(out))  # stdout is still only the page path
+        self.assertIn("agent-timeline: 41 min tracked: 20 min waiting on you, 14 min idle on background work, ", run.stderr)
+
     def test_since_counts_only_the_tail(self):
         full, _ = build()
         tail, _ = build("--since", "10m")

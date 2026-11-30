@@ -525,6 +525,19 @@ def render_card(page: Page) -> str:
     )
 
 
+HEADLINE_PARTS = (("human wait", "waiting on you"), ("async wait", "idle on background work"), ("waiting/polling", "polling and sleeping"))
+
+
+def headline(page: Page) -> str:
+    """One line for the terminal: tracked time (idle gaps excluded) and its three biggest sinks."""
+    tot: dict[str, float] = {}
+    for r in page.rows:
+        tot[r.phase] = tot.get(r.phase, 0.0) + r.real_dur
+    tracked = sum(v for p, v in tot.items() if p != pr.Phase.IDLE.value)
+    parts = [f"{_hours(tot[p])} {text}" for p, text in HEADLINE_PARTS if tot.get(p, 0.0) >= 60]
+    return f"{_hours(tracked)} tracked" + (": " + ", ".join(parts) if parts else "") + ". Open the page for what to change."
+
+
 def summary(page: Page, detail: bool) -> dict[str, object]:
     """Numbers the micromanage skill turns into rules: seconds per phase, the longest human wait,
     who the lead waited on, and how parallel the run was. Labels only with ``detail``."""
@@ -582,6 +595,7 @@ def main(argv: list[str] | None = None) -> int:
     if page.skipped_lines:
         sys.stderr.write(f"agent-timeline: skipped {page.skipped_lines} unparseable line(s)\n")
     out = _write_page(render_html(page), a.out)
+    sys.stderr.write(f"agent-timeline: {headline(page)}\n")
     if a.card:
         a.card.write_text(render_card(page), encoding="utf-8")
         sys.stdout.write(f"{a.card}\n")

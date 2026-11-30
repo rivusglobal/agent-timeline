@@ -38,6 +38,12 @@ class Timeline(unittest.TestCase):
         self.assertEqual(run.stdout.strip(), str(out))  # stdout is still only the page path
         self.assertIn("agent-timeline: 41 min tracked: 20 min waiting on you, 14 min idle on background work, ", run.stderr)
 
+    def test_claude_project_folder_names_for_every_platform(self):
+        sys.path.insert(0, str(SCRIPT.parent))
+        from agent_timeline import project_dir_name
+        self.assertEqual(project_dir_name("C:\\Users\\me\\my app"), "C--Users-me-my-app")
+        self.assertEqual(project_dir_name("/home/me/.config/my_app"), "-home-me--config-my-app")
+
     def test_since_counts_only_the_tail(self):
         full, _ = build()
         tail, _ = build("--since", "10m")

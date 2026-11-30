@@ -97,6 +97,12 @@ class Page:
     lead_use: agents.UsageTotals
 
 
+def project_dir_name(cwd: str) -> str:
+    """Claude Code's folder name for a working directory: every character that is not a letter or
+    digit becomes ``-`` (``C:\\Users\\me\\app`` -> ``C--Users-me-app``, ``/home/me/my app`` -> ``-home-me-my-app``)."""
+    return re.sub(r"[^A-Za-z0-9]", "-", cwd)
+
+
 def find_transcript(session: str | None, agent: str | None) -> tuple[str, Path]:
     """(agent, path) of the newest matching session.
 
@@ -105,7 +111,7 @@ def find_transcript(session: str | None, agent: str | None) -> tuple[str, Path]:
     is never picked silently.
     """
     home = Path.home()
-    encoded = str(Path.cwd()).replace("/", "-").replace(".", "-")
+    encoded = project_dir_name(str(Path.cwd()))
     cands: list[tuple[str, Path]] = []
     if agent in (None, "claude"):
         claude = (home / ".claude/projects").glob("*/*.jsonl")
@@ -601,8 +607,10 @@ def main(argv: list[str] | None = None) -> int:
         sys.stdout.write(f"{a.card}\n")
     sys.stdout.write(json.dumps(summary(page, not a.no_detail), indent=2) + "\n" if a.json else f"{out}\n")
     if a.open:
-        opener = "open" if sys.platform == "darwin" else "xdg-open"
-        subprocess.run([opener, str(out.resolve())], check=False)
+        if sys.platform == "win32":
+            os.startfile(out.resolve())
+        else:
+            subprocess.run(["open" if sys.platform == "darwin" else "xdg-open", str(out.resolve())], check=False)
     return 0
 
 

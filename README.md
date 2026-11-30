@@ -105,6 +105,8 @@ python3 agent_timeline.py --card card.svg         # 1200x630 share card, numbers
 | Codex CLI | `~/.codex/sessions/**/rollout-*.jsonl` | per tool call (checked on hand-built fixtures only) |
 | OpenCode | `~/.local/share/opencode/opencode.db` | per assistant message |
 
+On Windows the same paths sit under your user folder (`%USERPROFILE%\.claude\projects`, `%USERPROFILE%\.codex\sessions`, `%USERPROFILE%\.local\share\opencode\opencode.db`). Claude Code names each project folder after the working directory with every character that is not a letter or digit turned into `-` (`C:\Users\me\app` becomes `C--Users-me-app`), and the script looks for that name. Run it as `py -3.13 agent_timeline.py`. This is from the agents' documented layout and unit tests of the folder name; it has not been run on a Windows machine yet, so if a path differs for you, pass the log file directly and open an issue.
+
 ## Privacy
 
 It reads your agent's own session logs (`~/.claude/projects`, `~/.codex/sessions`, `~/.local/share/opencode/opencode.db`, or the file you give it) and writes one HTML file. It makes no network calls and neither does the page. It never changes the logs.

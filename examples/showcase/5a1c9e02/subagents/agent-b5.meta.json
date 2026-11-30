@@ -1,1 +1,1 @@
-{"agentType": "Explore", "description": "audit unused endpoints across the repo"}
+{"agentType": "general-purpose", "description": "regenerate the SDK clients for v2"}

@@ -16,7 +16,7 @@ Any new text shown on the page must go through `phase_report.redact` and be drop
 
 ## The sample sessions
 
-`examples/sample-session.jsonl` (small, the tests assert its numbers) is made up by `scripts/make_sample.py`; `examples/showcase/` (6.5 hours, nine subagents, the README demo) is made up by `scripts/make_showcase.py`. Both are deterministic. Never put a real session in this repo (no transcripts, pages, screenshots or numbers taken from one).
+`examples/sample-session.jsonl` (small, the tests assert its numbers) is made up by `scripts/make_sample.py`; `examples/showcase/` (5.7 hours, nine subagents, the README demo) is made up by `scripts/make_showcase.py`. Both are deterministic. Never put a real session in this repo (no transcripts, pages, screenshots or numbers taken from one).
 
 ## Demo media
 

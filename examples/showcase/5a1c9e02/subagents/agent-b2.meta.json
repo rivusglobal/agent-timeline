@@ -1,1 +1,1 @@
-{"agentType": "test-writer", "description": "add tests for refunds and invoices"}
+{"agentType": "test-writer", "description": "add tests for the v1 fallback path"}

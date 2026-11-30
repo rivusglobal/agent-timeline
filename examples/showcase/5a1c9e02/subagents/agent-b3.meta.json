@@ -1,1 +1,1 @@
-{"agentType": "general-purpose", "description": "migrate the webhooks handlers"}
+{"agentType": "general-purpose", "description": "move the webhook handlers to v2 signatures"}

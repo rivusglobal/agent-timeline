@@ -50,8 +50,9 @@ class Timeline(unittest.TestCase):
 class Readme(unittest.TestCase):
     def test_local_images_exist(self):
         text = (ROOT / "README.md").read_text()
-        paths = re.findall(r'(?:src|srcset)="(docs/assets/[^"]+)"', text)
-        self.assertGreaterEqual(len(paths), 6)
+        paths = re.findall(r'(?:src|srcset)="(docs/assets/[^"]+)"|\]\((docs/assets/[^)]+)\)', text)
+        paths = [a or b for a, b in paths]
+        self.assertGreaterEqual(len(paths), 8)
         for path in paths:
             self.assertTrue((ROOT / path).is_file(), path)
 
@@ -60,6 +61,14 @@ class Readme(unittest.TestCase):
 
     def test_pages_site_is_the_demo(self):
         self.assertEqual((ROOT / "docs" / "index.html").read_bytes(), (ROOT / "docs" / "demo.html").read_bytes())
+
+
+class Page(unittest.TestCase):
+    def test_page_bundles_its_font_and_has_no_network(self):
+        _, html = build()
+        self.assertIn("font/woff2;base64,", html)
+        self.assertNotIn("__FONT_", html)
+        self.assertNotRegex(html, r"(?:src|href)=[\"']https?://|fetch\(|XMLHttpRequest")
 
 
 class Card(unittest.TestCase):

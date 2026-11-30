@@ -14,6 +14,7 @@ description, and is the only guarantee that nothing sensitive reaches the page.
 from __future__ import annotations
 
 import argparse
+import base64
 import json
 import os
 import subprocess
@@ -31,6 +32,7 @@ IDLE_DISPLAY_S = 90.0  # long gaps are drawn this wide so they do not swallow th
 ROUND_DIGITS = 3
 OPENCODE_DB = Path.home() / ".local/share/opencode/opencode.db"
 TEMPLATE = Path(__file__).with_name("template.html")
+FONT_DIR = Path(__file__).with_name("fonts")
 PLACEHOLDER = "__DATA__"
 AGENTS = ("claude", "codex", "opencode")
 SUBAGENT_TYPE_HIDDEN = "subagent"
@@ -430,8 +432,16 @@ def embed_json(page: Page) -> str:
     return text
 
 
+def _font(name: str) -> str:
+    return base64.b64encode((FONT_DIR / name).read_bytes()).decode("ascii")
+
+
 def render_html(page: Page) -> str:
-    return TEMPLATE.read_text(encoding="utf-8").replace(PLACEHOLDER, embed_json(page))
+    """The page with the data and the bundled monospace font (JetBrains Mono, OFL) inlined."""
+    html = TEMPLATE.read_text(encoding="utf-8")
+    html = html.replace("__FONT_REGULAR__", _font("JetBrainsMono-Regular.subset.woff2"))
+    html = html.replace("__FONT_BOLD__", _font("JetBrainsMono-Bold.subset.woff2"))
+    return html.replace(PLACEHOLDER, embed_json(page))
 
 
 def _write_page(html: str, out: Path | None) -> Path:

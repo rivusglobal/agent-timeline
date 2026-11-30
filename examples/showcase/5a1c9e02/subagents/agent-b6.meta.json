@@ -1,1 +1,1 @@
-{"agentType": "Explore", "description": "scan the openapi spec for removed fields", "parentAgentId": "b5"}
+{"agentType": "Explore", "description": "find which openapi fields v2 removed", "parentAgentId": "b5"}

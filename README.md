@@ -95,6 +95,7 @@ python3 agent_timeline.py --session <id-prefix>
 python3 agent_timeline.py path/to/session.jsonl --out timeline.html
 python3 agent_timeline.py --no-detail --open      # safe to share: phase names and durations only
 python3 agent_timeline.py --json                  # the numbers only, for the micromanage skill
+python3 agent_timeline.py --since 90m             # only the last 90 minutes (also 2h, 45s)
 python3 agent_timeline.py --card card.svg         # 1200x630 share card, numbers only
 ```
 

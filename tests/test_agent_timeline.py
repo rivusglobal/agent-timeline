@@ -30,6 +30,22 @@ class Timeline(unittest.TestCase):
         self.assertAlmostEqual(total["human wait"], 20 * 60 + 20, delta=1)  # the human read the PR for 20m20s
         self.assertAlmostEqual(total["async wait"], 14 * 60, delta=1)  # the background suite ran 14m
 
+    def test_since_counts_only_the_tail(self):
+        full, _ = build()
+        tail, _ = build("--since", "10m")
+        self.assertAlmostEqual(tail["real_span"], 600, delta=1)
+        self.assertAlmostEqual(sum(r[2] for r in tail["rows"]), 600, delta=1)
+        self.assertNotIn("human wait", {r[3] for r in tail["rows"]})  # the early phases are gone
+        self.assertEqual(build("--since", "2h")[0]["rows"], full["rows"])  # a window longer than the session changes nothing
+
+    def test_since_rejects_a_bad_window(self):
+        with tempfile.TemporaryDirectory() as d:
+            sample = Path(d, "s.jsonl")
+            subprocess.run([sys.executable, str(ROOT / "scripts" / "make_sample.py"), str(sample)], check=True, capture_output=True)
+            run = subprocess.run([sys.executable, str(SCRIPT), str(sample), "--since", "soon"], capture_output=True, text=True)
+        self.assertNotEqual(run.returncode, 0)
+        self.assertIn("90m", run.stderr)
+
     def test_message_text_never_reaches_the_page(self):
         data, html = build()
         label = next(r[6] for r in data["rows"] if r[3] == "human wait")

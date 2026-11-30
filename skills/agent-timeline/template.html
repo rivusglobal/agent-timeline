@@ -4,8 +4,9 @@
 <style>
 :root{--bg:#f6f7f9;--fg:#14181f;--mut:#5b6472;--card:#fff;--line:#dfe3ea;--lane:#eef0f4;--sel:#1f6feb33;
 --implementing:#1a9e6b;--local:#e08a00;--poll:#8a5cf6;--git:#d6455d;--reading:#3b9bd9;--deleg:#b86bd1;--shell:#8b95a5;--tools:#6f7f95;--think:#2bb3b3;--compact:#e5533d;--async:#b9bfcc;--human:#e0c46a;--idle:#d5d8df;
+--par:#3b82c4;--dead:#e5533d;--crit:#d6455d;
 --mono:ui-monospace,SFMono-Regular,Menlo,monospace}
-@media(prefers-color-scheme:dark){:root{--bg:#0e1116;--fg:#e6e9ef;--mut:#9aa4b2;--card:#161b22;--line:#2a313c;--lane:#1c222b;--sel:#58a6ff33;--async:#4a5261;--human:#8a7a3c;--idle:#2a303a}}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1116;--fg:#e6e9ef;--mut:#9aa4b2;--card:#161b22;--line:#2a313c;--lane:#1c222b;--sel:#58a6ff33;--async:#4a5261;--human:#8a7a3c;--idle:#2a303a;--par:#58a6ff;--dead:#ff7b6b;--crit:#ff6b81}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 Inter,system-ui,sans-serif;padding:16px max(16px,env(safe-area-inset-right,0px)) 24px max(16px,env(safe-area-inset-left,0px))}
 main{max-width:1200px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
@@ -24,18 +25,24 @@ svg text{fill:var(--mut);font:11px var(--mono)}
 .btn{all:unset;cursor:pointer;border:1px solid var(--line);border-radius:5px;padding:3px 10px;color:var(--fg)}
 .btn:focus-visible{outline:2px solid var(--fg)}
 #tip{font:13px var(--mono);min-height:20px}
-#tip span{white-space:pre-wrap}
 table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
 th,td{text-align:left;padding:4px 8px;border-bottom:1px solid var(--line)}th{font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--mut)}
 td.n,th.n{text-align:right}
 .scroll{overflow-x:auto}
-h2{font:600 17px/1.3 "Space Grotesk",Inter,sans-serif;margin:0 0 4px}
+h2{font:600 17px/1.3 "Space Grotesk",Inter,sans-serif;margin:0 0 4px;color:var(--fg)}
 .cols{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:14px;align-items:start}
 @media(max-width:860px){.cols{grid-template-columns:minmax(0,1fr)}}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
 .kpi{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px;min-width:0}
 .kpi b{display:block;font:600 22px/1.2 "Space Grotesk",sans-serif;font-variant-numeric:tabular-nums}
 .kpi small{color:var(--mut)}
+th.s{cursor:pointer;white-space:nowrap}th.s:hover{color:var(--fg)}
+td.l{max-width:34ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+tr.go{cursor:pointer}tr.go:hover td{background:var(--lane)}
+.tall{max-height:380px;overflow-y:auto}
+.bar{display:flex;height:10px;min-width:110px;border-radius:2px;overflow:hidden;background:var(--lane)}
+.bar i{display:block;height:100%}
+.note{color:var(--mut);font-size:13px;max-width:90ch;margin:4px 0 8px}
 </style></head><body>
 <main>
 <header><h1>agent-timeline</h1>
@@ -56,9 +63,19 @@ h2{font:600 17px/1.3 "Space Grotesk",Inter,sans-serif;margin:0 0 4px}
 <div style="display:flex;flex-direction:column;gap:14px;min-width:0">
 <div class="card"><div class="row"><b style="color:var(--fg)">In view</b><span id="vr"></span></div>
 <div class="scroll"><table><thead><tr><th>Phase</th><th class="n">Time</th><th class="n">Active share</th></tr></thead><tbody id="stats"></tbody></table></div></div>
-<div class="card" id="subcard" hidden><b style="color:var(--fg)">Subagents</b>
-<div class="scroll"><table><thead><tr><th>Subagent</th><th class="n">Ran</th><th>Mostly</th></tr></thead><tbody id="subtab"></tbody></table></div></div>
 </div></div>
+<div class="card" id="critcard" hidden><h2>Critical path: who the lead waited on</h2>
+<p class="note" id="critnote"></p>
+<div class="scroll tall"><table id="crittab"><thead><tr><th>Blocker</th><th>Type</th><th class="n">Lead blocked</th><th class="n">Share of async wait</th></tr></thead><tbody></tbody></table></div></div>
+<div class="card" id="subcard" hidden><div class="row"><h2>Subagent phases</h2><label><input type="checkbox" id="kids"> include children</label></div>
+<p class="note">Seconds each subagent spent per phase in its own transcript (click a header to sort, a row to zoom to it). Model = model time before calls; Tools = tool time; Waits = idle on its own children or background jobs. Children add their working time (never their waits) to the parent when "include children" is on. Subagent time is also charged to the parent as delegation or async wait: never add these to the main session's phases.</p>
+<div class="scroll tall"><table id="phasetab"><thead><tr></tr></thead><tbody></tbody></table></div></div>
+<div class="card" id="usecard" hidden><h2>Cost and tokens</h2>
+<p class="note" id="usenote"></p>
+<b style="color:var(--fg)">By role (agent type)</b>
+<div class="scroll"><table id="roletab"><thead><tr></tr></thead><tbody></tbody></table></div>
+<b style="color:var(--fg);display:block;margin-top:12px">By subagent</b>
+<div class="scroll tall"><table id="usetab"><thead><tr></tr></thead><tbody></tbody></table></div></div>
 <details class="card"><summary><b>How these numbers are computed</b></summary>
 <ul style="color:var(--mut);max-width:78ch">
 <li><b style="color:var(--fg)">Source.</b> The agent's own session log. It stores timestamps but no tool durations, so every duration is a difference between two timestamps.</li>
@@ -66,6 +83,11 @@ h2{font:600 17px/1.3 "Space Grotesk",Inter,sans-serif;margin:0 0 4px}
 <li><b style="color:var(--fg)">Phase</b> of a tool call comes from its name and, for shell commands, a pattern match (test and lint runners are local commands, sleep/watch loops are polling, git and gh are git/PR). Patterns can misclassify unusual commands.</li>
 <li><b style="color:var(--fg)">Waiting</b> after a reply with no tool call is human wait if your prompt came next, otherwise async wait (background jobs or subagents). Gaps over 30 minutes are idle, excluded from "active" and drawn compressed.</li>
 <li><b style="color:var(--fg)">Context compaction</b> is read from the log's compaction record, which carries its own duration and token counts. That time is carved out of the surrounding wait or model time, and the synthetic summary message is not counted as a prompt.</li>
+<li><b style="color:var(--fg)">Running.</b> An agent (the lead or a subagent) is running in its active phases: anything except async wait, human wait and idle gaps. A synchronous delegation call counts as the lead running.</li>
+<li><b style="color:var(--fg)">Critical path.</b> For each stretch of the lead's async wait, a subagent or background job counts as running if one of its running spans overlaps it. The blocker is the one that stopped last before the lead resumed (two that stopped at the same instant: a subagent beats a background job, then the one that started earlier, then the lower agent id, which is its file name); it is charged the wait up to that moment, and a remainder longer than 10 s (a completion notice arrives within about 10 s of the stop) is "no blocker". An agent still running when the lead resumed did not end the wait and is never the blocker: if only such agents exist the time is "resumed while agents still running" (woken by a prompt, hook or message), and with none running it is "all done" (idle host, hook or human). Background jobs run from their launch call to their completion notice; a job with no notice cannot be named. The rows add up to the total async wait, and the highlight on the lanes marks the blocking stretches.</li>
+<li><b style="color:var(--fg)">Subagent phases.</b> Each subagent's own transcript goes through the same classification as the lead's, so its model time, tool time, git, tests and waits on its own children or background jobs are its own seconds. These are agent-seconds: a subagent's time is also charged to its launcher (as delegation or async wait), so never add them to the lead's phases. Subagents launched by a subagent (the log's parent id) show as its children; "include children" adds their working time, never their waits, so no second is counted twice.</li>
+<li><b style="color:var(--fg)">Parallelism.</b> The strip counts agents running at each instant (the lead counts only while running, not while idle or waiting). Average is time-weighted over wall time from the first to the last recorded activity (waits and gaps included), leaving out idle gaps in which no agent ran. Dead time is the part of the lead's async wait with no agent running (the lead was waiting on a background job, a hook or nothing).</li>
+<li><b style="color:var(--fg)">Cost and tokens.</b> Requests and tokens come from the usage fields in each transcript (one request per assistant message; a message's repeated lines count once). A request with no usage field adds no tokens and is flagged; nothing is estimated and no dollar figure is shown, because the logs carry no price. The model is the one recorded on the request. The role table counts each file once under its own agent type, so its rows add up. In the by-subagent table, "include children" makes a parent row include its children's requests and tokens while each child keeps its own row, so those rows then overlap and no longer add up.</li>
 <li><b style="color:var(--fg)">Limits.</b> Labels are the tool call's description or first command line, redacted for obvious secrets and truncated. Block boundaries are only as precise as log timestamps.</li>
 </ul></details>
 </main>
@@ -73,15 +95,18 @@ h2{font:600 17px/1.3 "Space Grotesk",Inter,sans-serif;margin:0 0 4px}
 const D=__DATA__;
 const LANES=[['implementing','--implementing'],['local commands','--local'],['waiting/polling','--poll'],['git/PR','--git'],['reading','--reading'],['delegation','--deleg'],['other shell','--shell'],['other tools','--tools'],['thinking/answering','--think'],['context compaction','--compact'],['async wait','--async'],['human wait','--human'],['idle (long gap)','--idle']];
 const ACTIVE=new Set(LANES.slice(0,10).map(l=>l[0])), NS='http://www.w3.org/2000/svg';
-const on=new Set([...LANES.map(l=>l[0]),'subagents']), laneOf=Object.fromEntries(LANES.map((l,i)=>[l[0],i]));
+const on=new Set([...LANES.map(l=>l[0]),'subagents','critical','parallelism']), laneOf=Object.fromEntries(LANES.map((l,i)=>[l[0],i]));
 const col=p=>`var(${LANES[laneOf[p]][1]})`;
+// pure helpers (the tests run them under node)
+function familyOf(kids,i,seen=new Set()){if(seen.has(i))return[];seen.add(i);return[i,...kids[i].flatMap(c=>familyOf(kids,c,seen))]}
+function wantsCritical(subCount,blockerCount){return subCount>0||blockerCount>0}
 const stamp=off=>new Date((D.t0+off)*1000);
 const fmtT=(off,sec,withDate)=>{const d=stamp(off);const t=d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',...(sec?{second:'2-digit'}:{}),hour12:false});return withDate?d.toLocaleDateString([],{month:'short',day:'numeric'})+' '+t:t};
 const dayOf=off=>stamp(off).toLocaleDateString([],{month:'short',day:'numeric'});
 const fmt=s=>s>=3600?(s/3600).toFixed(2)+' h':s>=60?(s/60).toFixed(1)+' min':s.toFixed(0)+' s';
 const mk=(p,n,a)=>{const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);p.appendChild(e);return e};
 document.getElementById('sub').textContent=`${D.agent} session ${D.session}: ${fmt(D.real_span)} wall clock. Hover a block for what was happening; click to pin.`;
-const M=document.getElementById('main'), N=document.getElementById('mini'), LH=22, TOP=6, X0=190, AX=36, SL=16, SUBS=D.subs||[], SUBTOP=TOP+LANES.length*LH+(SUBS.length?14:0), H=SUBTOP+SUBS.length*SL+AX;
+const M=document.getElementById('main'), N=document.getElementById('mini'), LH=22, TOP=6, X0=190, AX=36, SL=16, SUBS=D.subs||[], CR=D.crit, PAR=D.par, BL=CR.blockers, HAS=SUBS.length>0, HASCRIT=wantsCritical(SUBS.length,BL.length), PARTOP=TOP+LANES.length*LH+(HAS?10:0), PARH=HAS?58:0, SUBTOP=PARTOP+PARH+(SUBS.length?14:0), H=SUBTOP+SUBS.length*SL+AX;
 const toDisp=off=>{const R=D.rows;let lo=0,hi=R.length-1,k=0;while(lo<=hi){const m=(lo+hi)>>1;if(R[m][5]<=off){k=m;lo=m+1}else hi=m-1}const r=R[k];return r[0]+Math.min(Math.max(off-r[5],0),r[2])*(r[1]/Math.max(r[2],1e-9))};
 M.setAttribute('height',H);
 let v0=0,v1=D.span,W=800;
@@ -95,9 +120,20 @@ function draw(){
  ticks(v0,v1).forEach(t=>{const x=xs(t);mk(M,'line',{x1:x,x2:x,y1:TOP,y2:H-AX+4,stroke:'var(--line)'});
   const off=realAt(t),l=mk(M,'text',{x,y:H-AX+16,'text-anchor':'middle'});l.textContent=fmtT(off,v1-v0<600);
   const day=dayOf(off);if(day!==lastDay){lastDay=day;const d=mk(M,'text',{x,y:H-AX+29,'text-anchor':'middle'});d.textContent=day}});
- for(const [idx,r] of D.rows.entries()){const [s,w,real,ph,model]=r;if(s+w<v0||s>v1||!on.has(ph))continue;const px=(W-X0-8)*w/(v1-v0);if(px<0.3)continue;
-  const e=mk(M,'rect',{x:xs(s),y:TOP+laneOf[ph]*LH,width:Math.max(1,px),height:LH-3,fill:col(ph),opacity:model?.55:1});e.dataset.i=idx}
- drawSubs();stats();mini()}
+ for(const r of D.rows){const [s,w,real,ph,model]=r;if(s+w<v0||s>v1||!on.has(ph))continue;const px=(W-X0-8)*w/(v1-v0);if(px<0.3)continue;
+  const e=mk(M,'rect',{x:xs(s),y:TOP+laneOf[ph]*LH,width:Math.max(1,px),height:LH-3,fill:col(ph),opacity:model?.55:1})}
+ drawPar();drawSubs();drawCrit();stats();mini()}
+function drawPar(){if(!HAS)return;const bh=PARH-14,base=PARTOP+bh;
+ mk(M,'rect',{x:X0,y:PARTOP,width:W-X0-8,height:PARH-4,fill:'var(--lane)',opacity:on.has('parallelism')?1:.4});
+ const l1=mk(M,'text',{x:X0-6,y:PARTOP+12,'text-anchor':'end'});l1.textContent='agents running';
+ const l2=mk(M,'text',{x:X0-6,y:PARTOP+26,'text-anchor':'end'});l2.textContent=`peak ${PAR.peak}, avg ${PAR.average.toFixed(1)}`;
+ if(!on.has('parallelism'))return;
+ for(const [s,d,c] of PAR.rows){const a=toDisp(s),b=toDisp(s+d);if(b<v0||a>v1)continue;const x1=xs(Math.max(a,v0)),x2=xs(Math.min(b,v1));if(x2-x1<0.3)continue;const h=bh*c/PAR.peak;mk(M,'rect',{x:x1,y:base-h,width:x2-x1,height:h,fill:'var(--par)'})}
+ for(const [s,e] of PAR.dead){const a=toDisp(s),b=toDisp(e);if(b<v0||a>v1)continue;const x1=xs(Math.max(a,v0)),x2=xs(Math.min(b,v1));if(x2-x1<0.3)continue;mk(M,'rect',{x:x1,y:base+2,width:x2-x1,height:6,fill:'var(--dead)'})}}
+function drawCrit(){if(!HASCRIT||!on.has('critical')||!CR.segs.length)return;const ay=TOP+laneOf['async wait']*LH+LH-6;
+ for(const [s,d,b] of CR.segs){if(b<0)continue;const a=toDisp(s),z=toDisp(s+d);if(z<v0||a>v1)continue;const x1=xs(Math.max(a,v0)),w=Math.max(1,xs(Math.min(z,v1))-x1);
+  mk(M,'rect',{x:x1,y:ay,width:w,height:3,fill:'var(--crit)'});
+  const k=BL[b].sub;if(k>=0&&on.has('subagents')){const r=mk(M,'rect',{x:x1,y:SUBTOP+k*SL+SL-6,width:w,height:3,fill:'var(--crit)'});r.dataset.sub=k}}}
 function drawSubs(){if(!SUBS.length)return;
  const t0=mk(M,'text',{x:6,y:SUBTOP-4});t0.textContent='SUBAGENTS';
  SUBS.forEach((s,i)=>{const y=SUBTOP+i*SL,sw=W-X0-8;
@@ -108,12 +144,17 @@ function drawSubs(){if(!SUBS.length)return;
   if(b>=v0&&a<=v1){const x1=xs(Math.max(a,v0)),x2=xs(Math.min(b,v1));const sp=mk(M,'rect',{x:x1,y,width:Math.max(2,x2-x1),height:SL-3,fill:'var(--fg)',opacity:.14});sp.dataset.sub=i}
   s.segs.forEach(([o,d,ph,model],k)=>{if(!on.has(ph)||ph==='idle (long gap)')return;const sa=toDisp(o),sb=toDisp(o+d);if(sb<v0||sa>v1)return;const px=(W-X0-8)*(sb-sa)/(v1-v0);if(px<0.3)return;
    const r=mk(M,'rect',{x:xs(sa),y:y+2,width:Math.max(1,px),height:SL-7,fill:col(ph),opacity:model?.55:1});r.dataset.sub=i;r.dataset.k=k})})}
+function phaseBar(by){const e=document.createElement('div');e.className='bar';const tot=Object.entries(by).filter(([p])=>p!=='idle (long gap)'&&by[p]>0);const sum=tot.reduce((a,[,v])=>a+v,0)||1;
+ tot.sort((a,b)=>b[1]-a[1]).forEach(([p,v])=>{const x=document.createElement('i');x.style.width=(100*v/sum)+'%';x.style.background=col(p);x.title=`${p} ${fmt(v)}`;e.appendChild(x)});return e}
+function blockedOn(i){return CR.segs.filter(g=>g[2]>=0&&BL[g[2]].sub===i).reduce((a,g)=>a+g[1],0)}
 function showSub(i,k){const s=SUBS[i],el=document.getElementById('tip');const top=Object.entries(s.by).filter(([p])=>p!=='idle (long gap)').sort((a,b)=>b[1]-a[1]).slice(0,4).map(([p,v])=>`${p} ${fmt(v)}`).join(', ');
- const seg=k!==undefined?s.segs[+k]:null;
+ const seg=k!==undefined?s.segs[+k]:null,bl=blockedOn(i);
  el.innerHTML='<b></b> &middot; <span></span><br><span style="color:var(--fg)"></span>';
  const [b,sp,ln]=[el.querySelector('b'),el.querySelectorAll('span')[0],el.querySelectorAll('span')[1]];
- b.textContent=`subagent ${s.type}${s.desc?': '+s.desc:''}`;sp.textContent=`${fmt(s.end-s.start)} &middot; ${fmtT(s.start,true)} to ${fmtT(s.end,true)}`.replace('&middot;','·');
- ln.textContent=seg?`${seg[2]}${seg[3]?' (model time)':''}, ${fmt(seg[1])}${seg[4]?': '+seg[4]:''}`:`Mostly: ${top}`}
+ b.textContent=`subagent ${s.type}${s.desc?': '+s.desc:''}`;sp.textContent=`${fmt(s.end-s.start)} · ${fmtT(s.start,true)} to ${fmtT(s.end,true)}`;
+ ln.textContent=seg?`${seg[2]}${seg[3]?' (model time)':''}, ${fmt(seg[1])}${seg[4]?': '+seg[4]:''}`:`Mostly: ${top}`;
+ el.appendChild(phaseBar(s.by));
+ const u=document.createElement('div');u.textContent=bl>0?`The lead was blocked on it for ${fmt(bl)} (${(100*bl/Math.max(CR.total,1)).toFixed(1)}% of async wait). ${useText(s.use)}`:useText(s.use);el.appendChild(u)}
 function realAt(t){let lo=0,hi=D.rows.length-1,r=D.rows[0];for(const q of D.rows){if(q[0]<=t)r=q;else break}const k=r[1]>0?r[2]/r[1]:0;return r[5]+Math.min(Math.max(t-r[0],0)*k,r[2])}
 function stats(){const tot={};let act=0;
  for(const [s,w,real,ph] of D.rows){const o=Math.min(s+w,v1)-Math.max(s,v0);if(o<=0||!on.has(ph))continue;const x=real*o/w;tot[ph]=(tot[ph]||0)+x;if(ACTIVE.has(ph))act+=x}
@@ -127,17 +168,24 @@ function mini(){const w=N.getBoundingClientRect().width||800;N.setAttribute('vie
 function zoom(f,cx){const a=tx(cx);const w=(v1-v0)*f;v0=a-(a-v0)*f;v1=v0+w;clamp();draw()}
 M.addEventListener('wheel',e=>{e.preventDefault();const r=M.getBoundingClientRect();zoom(e.deltaY>0?1.25:0.8,e.clientX-r.left)},{passive:false});
 let drag=null;
+M.addEventListener('pointerdown',e=>{down=e.clientX;downTarget=e.target;drag={x:e.clientX,v:v0};M.classList.add('drag');M.setPointerCapture(e.pointerId)});
+M.addEventListener('pointermove',e=>{if(drag){const dx=e.clientX-drag.x;const w=v1-v0;v0=drag.v-dx*w/(W-X0-8);v1=v0+w;clamp();draw();return}
+ const t=e.target;if(pinned===null){const r=M.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
+  if(HAS&&x>=X0&&y>=PARTOP&&y<PARTOP+PARH)showPar(x);else if(t.dataset&&t.dataset.sub!==undefined)showSub(+t.dataset.sub,t.dataset.k);else{const i=pick(e);if(i>=0)show(i)}}});
 // hit-test by lane + time with pixel tolerance so 1px blocks and the gaps between them are hoverable
 function pick(e){const r=M.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;if(x<X0||y<TOP)return -1;const lane=Math.floor((y-TOP)/LH);if(lane<0||lane>=LANES.length)return -1;
  const t=tx(x),tol=6*(v1-v0)/(W-X0-8);let best=-1,bd=1e18;
  for(let i=0;i<D.rows.length;i++){const [s,w,,ph]=D.rows[i];if(laneOf[ph]!==lane||!on.has(ph))continue;if(s>t+tol||s+w<t-tol)continue;const d=t<s?s-t:t>s+w?t-s-w:0;if(d<bd){bd=d;best=i}}return best}
-M.addEventListener('pointerdown',e=>{down=e.clientX;downTarget=e.target;drag={x:e.clientX,v:v0};M.classList.add('drag');M.setPointerCapture(e.pointerId)});
-M.addEventListener('pointermove',e=>{if(drag){const dx=e.clientX-drag.x;const w=v1-v0;v0=drag.v-dx*w/(W-X0-8);v1=v0+w;clamp();draw();return}
- const t=e.target;if(pinned===null){if(t.dataset&&t.dataset.sub!==undefined)showSub(+t.dataset.sub,t.dataset.k);else{const i=pick(e);if(i>=0)show(i)}}});
 let pinned=null;
 function show(i){const [s,w,real,ph,model,rs,label]=D.rows[i];const el=document.getElementById('tip');
  el.innerHTML=`<b style="color:${col(ph)}">${ph}${model?' (model time)':''}</b> &middot; ${fmt(real)} &middot; ${fmtT(rs,true)}${pinned===i?' &middot; pinned':''}${label?`<br><span style="color:var(--fg)"></span>`:''}`;
- if(label)el.querySelector('span').textContent=label}
+ if(label)el.querySelector('span').textContent=label
+ if(ph==='async wait'&&HASCRIT){const u=document.createElement('div');u.textContent='Waiting on: '+blockOf(rs,real).map(([b,d])=>`${blockName(b)} (${fmt(d)})`).join('; ');el.appendChild(u)}}
+const SEGST=CR.segs.map(g=>g[0]);
+function blockOf(rs,real){let lo=0,hi=SEGST.length;while(lo<hi){const m=(lo+hi)>>1;if(SEGST[m]<rs-0.01)lo=m+1;else hi=m}const out=[];for(let k=lo;k<CR.segs.length&&CR.segs[k][0]<rs+real-0.01;k++)out.push([CR.segs[k][2],CR.segs[k][1]]);return out}
+function blockName(b){return b>=0?`${BL[b].label} [${BL[b].type}]`:b===-1?'no blocker (all agents done)':'no blocker (resumed while agents still running)'}
+function showPar(x){const real=realAt(tx(x)),el=document.getElementById('tip');let c=0;for(const [s,d,n] of PAR.rows){if(s<=real&&real<s+d){c=n;break}}
+ const dead=PAR.dead.some(([s,e])=>s<=real&&real<e);el.textContent=`${c} agent${c===1?'':'s'} running at ${fmtT(real,true)}${dead?'; the lead is waiting and no agent is running (dead time)':''}. Peak ${PAR.peak}, average ${PAR.average.toFixed(2)}.`}
 let down=null,downTarget=null;
 M.addEventListener('pointerup',e=>{const t=downTarget,click=drag&&Math.abs(e.clientX-down)<4;
  if(click){const pi=pick(e);if(t&&t.dataset&&t.dataset.sub!==undefined){pinned=-1;showSub(+t.dataset.sub,t.dataset.k)}else if(pi>=0){pinned=pi;show(pinned)}else{pinned=null;document.getElementById('tip').textContent='Hover a block to see what was happening. Click to pin it; click empty space to unpin.'}}
@@ -202,13 +250,57 @@ function suggest(){
  if(!out.length)ol.textContent='Nothing stands out: no phase dominates active time.';
  if(!D.rows.some(r=>r[6])){const n=document.createElement('li');n.textContent='Some suggestions (repeated steps, independent lookups, the longest polling command) need labels; run without --no-detail to see them.';n.style.color='var(--mut)';ol.appendChild(n)}}
 suggest();
-if(SUBS.length){const b=document.createElement('button');b.setAttribute('aria-pressed','true');b.innerHTML=`<i class="sw" style="background:var(--fg);opacity:.3"></i>subagents (${SUBS.length})`;b.onclick=()=>{on.has('subagents')?on.delete('subagents'):on.add('subagents');b.setAttribute('aria-pressed',on.has('subagents'));draw()};lg.appendChild(b);
- document.getElementById('subcard').hidden=false;const tb=document.getElementById('subtab');
- SUBS.forEach((s,i)=>{const tr=document.createElement('tr'),a=document.createElement('td'),d=document.createElement('td'),m=document.createElement('td');a.textContent=`${s.type}${s.desc?': '+s.desc:''}`;d.className='n';d.textContent=fmt(s.end-s.start);
-  m.textContent=Object.entries(s.by).filter(([p])=>!/idle|human|async/.test(p)).sort((x,y)=>y[1]-x[1]).slice(0,2).map(([p])=>p).join(', ');tr.append(a,d,m);tr.style.cursor='pointer';tr.onclick=()=>{pinned=-1;showSub(i);const c=toDisp(s.start),w=Math.max(60,(toDisp(s.end)-c)*1.3);v0=c-w*0.1;v1=v0+w;clamp();draw();M.scrollIntoView({block:'nearest'})};tb.appendChild(tr)})}
+const chip=(key,html)=>{const b=document.createElement('button');b.setAttribute('aria-pressed','true');b.innerHTML=html;b.onclick=()=>{on.has(key)?on.delete(key):on.add(key);b.setAttribute('aria-pressed',on.has(key));draw()};lg.appendChild(b)};
+const zoomTo=i=>{const s=SUBS[i],c=toDisp(s.start),w=Math.max(60,(toDisp(s.end)-c)*1.3);pinned=-1;showSub(i);v0=c-w*0.1;v1=v0+w;clamp();draw();M.scrollIntoView({block:'nearest'})};
+const nameOf=s=>s.type?`${s.type}${s.desc?': '+s.desc:''}`:'subagent (no metadata)', pct1=x=>(100*x).toFixed(1)+'%';
+const fmtN=n=>n>=1e6?(n/1e6).toFixed(2)+'M':n>=1e3?(n/1e3).toFixed(1)+'k':String(n);
+const NOUSE='no usage in the log';
+function tokenCell(u,v){return u.with_usage===0?'n/a':fmtN(v)+(u.with_usage<u.requests?'*':'')}
+function useText(u){return u.with_usage===0?`${u.requests} requests, ${NOUSE}.`:`${u.requests} requests, ${fmtN(u.input)} input, ${fmtN(u.output)} output, ${fmtN(u.cache_read)} cache read, ${fmtN(u.cache_create)} cache write tokens${u.with_usage<u.requests?` (${u.requests-u.with_usage} request(s) without usage)`:''}.`}
+const modelOf=u=>u.models.length?u.models[0][0]+(u.models.length>1?` +${u.models.length-1}`:''):'not recorded';
+// sortable tables: cols = [title, value(row), cell text(row), numeric]
+function sortable(id,cols,rowsFn,click){const t=document.getElementById(id),head=t.querySelector('thead tr'),body=t.querySelector('tbody');let key=-1,dir=-1;
+ const render=()=>{let rows=rowsFn();if(key>=0){const v=cols[key][1];rows=[...rows].sort((a,b)=>{const x=v(a),y=v(b);return(typeof x==='number'?x-y:String(x).localeCompare(String(y)))*dir})}
+  head.replaceChildren(...cols.map(([h,,,num],c)=>{const th=document.createElement('th');th.className='s'+(num?' n':'');th.textContent=h+(c===key?(dir<0?' ▾':' ▴'):'');th.onclick=()=>{dir=key===c?-dir:(num?-1:1);key=c;render()};return th}));
+  body.replaceChildren(...rows.map(r=>{const tr=document.createElement('tr');cols.forEach(([,,cell,num])=>{const td=document.createElement('td');const x=cell(r);if(x instanceof Node)td.appendChild(x);else td.textContent=x;if(num)td.className='n';else td.className='l';tr.appendChild(td)});if(click){tr.className='go';tr.onclick=()=>click(r)}return tr}))};
+ render();return render}
+if(HASCRIT){chip('critical','<i class="sw" style="background:var(--crit)"></i>critical path');
+ document.getElementById('critcard').hidden=false;
+ document.getElementById('critnote').textContent=`Lead async wait: ${fmt(CR.total)}. The blocker is the subagent or background job that stopped last before the lead resumed. See "How these numbers are computed". Highlighted on the lanes in the critical-path colour.`;
+ const crow=[...BL.map((b,i)=>({n:b.label,t:b.type,s:b.secs,i,sub:b.sub})),{n:'no blocker: all agents done (idle host, hook or human)',t:'-',s:CR.all_done,i:-1,sub:-1},{n:'no blocker: resumed while agents still running',t:'-',s:CR.woken_early,i:-2,sub:-1}].sort((a,b)=>b.s-a.s);
+ sortable('crittab',[['Blocker',r=>r.n,r=>r.n,false],['Type',r=>r.t,r=>r.t,false],['Lead blocked',r=>r.s,r=>fmt(r.s),true],['Share of async wait',r=>r.s,r=>CR.total?pct1(r.s/CR.total):'-',true]],()=>crow,r=>{if(r.sub>=0)zoomTo(r.sub)});
+ }
+if(HAS){chip('parallelism','<i class="sw" style="background:var(--par)"></i>parallelism');
+ chip('subagents',`<i class="sw" style="background:var(--fg);opacity:.3"></i>subagents (${SUBS.length})`);
+ // phases
+ const KIDS=SUBS.map(()=>[]);SUBS.forEach((s,i)=>{if(s.parent>=0)KIDS[s.parent].push(i)});
+ const WAITP=new Set(['async wait','human wait','idle (long gap)']);
+ const own=i=>{let m=0;SUBS[i].segs.forEach(([,d,ph,md])=>{if(md&&!WAITP.has(ph))m+=d});return m};
+ const kidsBox=document.getElementById('kids');
+ const family=i=>familyOf(KIDS,i);
+ const phaseRow=i=>{const s=SUBS[i],by={...s.by};let model=own(i);if(kidsBox.checked)family(i).slice(1).forEach(c=>{for(const [p,v] of Object.entries(SUBS[c].by))if(!WAITP.has(p))by[p]=(by[p]||0)+v;model+=own(c)});
+  const work=Object.entries(by).filter(([p])=>!WAITP.has(p)).reduce((a,[,v])=>a+v,0);
+  return {i,name:nameOf(s),ran:s.end-s.start,model,tools:work-model,git:by['git/PR']||0,tests:by['local commands']||0,waits:(by['async wait']||0)+(by['human wait']||0),by,kids:KIDS[i].length}};
+ document.getElementById('subcard').hidden=false;
+ const reP=sortable('phasetab',[['Subagent',r=>r.name,r=>r.name+(r.kids?` (+${r.kids} child${r.kids>1?'ren':''})`:''),false],['Ran',r=>r.ran,r=>fmt(r.ran),true],['Model',r=>r.model,r=>fmt(r.model),true],['Tools',r=>r.tools,r=>fmt(r.tools),true],['Git/PR',r=>r.git,r=>fmt(r.git),true],['Tests',r=>r.tests,r=>fmt(r.tests),true],['Waits',r=>r.waits,r=>fmt(r.waits),true],['Phases',r=>r.model+r.tools,r=>phaseBar(r.by),false]],()=>SUBS.map((_,i)=>phaseRow(i)),r=>zoomTo(r.i));
+ kidsBox.onchange=()=>{reP();reU()};
+ // tokens
+ document.getElementById('usecard').hidden=false;
+ const sum=(us,k)=>us.reduce((a,u)=>a+u[k],0);
+ const useRow=i=>{const s=SUBS[i],us=(kidsBox.checked?family(i):[i]).map(c=>SUBS[c].use);const u={requests:sum(us,'requests'),with_usage:sum(us,'with_usage'),input:sum(us,'input'),output:sum(us,'output'),cache_read:sum(us,'cache_read'),cache_create:sum(us,'cache_create')};return {i,name:nameOf(s),role:s.type||'(no metadata)',model:modelOf(s.use),u,ran:s.end-s.start}};
+ const tcols=[['Requests',r=>r.u.requests,r=>String(r.u.requests),true],['Input',r=>r.u.input,r=>tokenCell(r.u,r.u.input),true],['Output',r=>r.u.output,r=>tokenCell(r.u,r.u.output),true],['Cache read',r=>r.u.cache_read,r=>tokenCell(r.u,r.u.cache_read),true],['Cache write',r=>r.u.cache_create,r=>tokenCell(r.u,r.u.cache_create),true]];
+ const reU=sortable('usetab',[['Subagent',r=>r.name,r=>r.name,false],['Role',r=>r.role,r=>r.role,false],['Model',r=>r.model,r=>r.model,false],...tcols,['Ran',r=>r.ran,r=>fmt(r.ran),true]],()=>SUBS.map((_,i)=>useRow(i)),r=>zoomTo(r.i));
+ const roles={};SUBS.forEach(s=>{const r=roles[s.type]||(roles[s.type]={role:s.type||'(no metadata)',n:0,u:{requests:0,with_usage:0,input:0,output:0,cache_read:0,cache_create:0},ran:0,models:{}});r.n++;r.ran+=s.end-s.start;for(const k in r.u)r.u[k]+=s.use[k];s.use.models.forEach(([m,c])=>r.models[m]=(r.models[m]||0)+c)});
+ const roleRows=Object.values(roles).map(r=>({...r,name:r.role,model:Object.entries(r.models).sort((a,b)=>b[1]-a[1]).map(x=>x[0]).join(', ')||'not recorded'}));
+ const lead=D.lead_use,all=[...roleRows.map(r=>r.u),lead];
+ roleRows.push({name:'main session (lead)',n:1,u:lead,ran:D.real_span,model:modelOf(lead)});
+ const total={name:'all agents',n:SUBS.length+1,u:Object.fromEntries(['requests','with_usage','input','output','cache_read','cache_create'].map(k=>[k,sum(all,k)])),ran:roleRows.reduce((a,r)=>a+r.ran,0),model:''};
+ sortable('roletab',[['Role',r=>r.name,r=>r.name,false],['Agents',r=>r.n,r=>String(r.n),true],['Model',r=>r.model,r=>r.model,false],...tcols.map(([h,v,c,n])=>[h,v,c,n]),['Agent-seconds',r=>r.ran,r=>fmt(r.ran),true]],()=>[...roleRows,total]);
+ const missing=all.reduce((a,u)=>a+u.requests-u.with_usage,0);
+ document.getElementById('usenote').textContent=`Token counts come from the usage fields in the transcripts; no dollar figures because the logs carry no prices.${missing?` * ${missing} request(s) carry no usage and add no tokens (nothing is estimated); "n/a" means none of an agent's requests had usage.`:''} The lead's own usage is its row in the role table. The by-subagent rows add up to the subagent roles unless "include children" is on: then a parent row also includes its children while each child keeps its own row, so those rows overlap. Agent-seconds are summed per agent and overlap in wall time.`}
 const T0={},ACT=[];D.rows.forEach(r=>T0[r[3]]=(T0[r[3]]||0)+r[2]);
 {const A=Object.entries(T0).filter(([k])=>!D.not_active.includes(k)).reduce((s,[,v])=>s+v,0),top=[...ACTIVE].sort((a,b)=>(T0[b]||0)-(T0[a]||0))[0],away=(T0['human wait']||0)+(T0['idle (long gap)']||0);
- const K=[['Wall clock',fmt(D.real_span),'first to last event'],['Agent active',fmt(A),`${(100*A/D.real_span).toFixed(0)}% of wall clock`],['Waiting on you',fmt(away),'prompts and long gaps'],['Biggest phase',top,`${fmt(T0[top]||0)}, ${(100*(T0[top]||0)/(A||1)).toFixed(0)}% of active`],['Subagents',String(SUBS.length),SUBS.length?`${fmt(SUBS.reduce((s,x)=>s+(x.end-x.start),0))} of subagent time`:'none in this session']];
+ const K=[['Wall clock',fmt(D.real_span),'first to last event'],['Agent active',fmt(A),`${(100*A/D.real_span).toFixed(0)}% of wall clock`],['Waiting on you',fmt(away),'prompts and long gaps'],['Biggest phase',top,`${fmt(T0[top]||0)}, ${(100*(T0[top]||0)/(A||1)).toFixed(0)}% of active`],['Subagents',String(SUBS.length),SUBS.length?`${fmt(SUBS.reduce((s,x)=>s+(x.end-x.start),0))} of subagent time`:'none in this session'],...(HAS?[['Peak agents',String(PAR.peak),`average ${PAR.average.toFixed(2)} running`],['Dead time',fmt(PAR.dead_s),`lead waiting, no agent running (${CR.total?(100*PAR.dead_s/CR.total).toFixed(0):0}% of async wait)`]]:[])];
  document.getElementById('kpis').innerHTML=K.map(([a,b,c])=>`<div class="kpi"><small>${a}</small><b>${b}</b><small>${c}</small></div>`).join('')}
 new ResizeObserver(draw).observe(M);draw();
 </script></body></html>

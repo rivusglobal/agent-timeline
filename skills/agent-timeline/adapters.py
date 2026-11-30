@@ -1,8 +1,11 @@
 """Readers that turn Codex CLI and OpenCode session logs into the analyzer's transcript model.
 
-Each reader returns ``session_phase_report.Transcript`` (assistant turns with first/last timestamps and tool calls,
-tool-result timestamps by call id, user events). Tool names are normalized to Claude Code's so one classifier serves
-every agent. Only names and timestamps are kept; no prompts or outputs are retained beyond classification.
+Each reader returns ``phase_report.Transcript`` (assistant turns with first/last timestamps
+and tool calls,
+tool-result timestamps by call id, user events). Tool names are normalized to Claude Code's so one
+classifier serves
+every agent. Only names and timestamps are kept; no prompts or outputs are retained beyond
+classification.
 """
 
 from __future__ import annotations
@@ -93,7 +96,8 @@ def _command_of(args: object) -> str:
 
 
 def _codex_record(line: str) -> tuple[dict[str, object], float] | None:
-    """(record, timestamp) for one rollout line, or None when the line is not a timed JSON object."""
+    """(record, timestamp) for one rollout line, or None when the line is not a timed JSON
+    object."""
     try:
         rec = json.loads(line)
         return rec, _iso(rec["timestamp"])
@@ -102,7 +106,8 @@ def _codex_record(line: str) -> tuple[dict[str, object], float] | None:
 
 
 def _call_arguments(pay: dict[str, object]) -> object | None:
-    """Decoded arguments of a call, or None when `arguments` is not valid JSON. Raw `input` text (a patch) is not JSON."""
+    """Decoded arguments of a call, or None when `arguments` is not valid JSON. Raw `input` text (a
+    patch) is not JSON."""
     raw = pay.get("arguments")
     if not isinstance(raw, str):
         return raw or pay.get("action")
@@ -124,7 +129,8 @@ def _add_codex_call(out: pr.Transcript, cur: pr.Message, pay: dict[str, object])
 
 
 def read_codex(path: Path) -> pr.Transcript:
-    """Codex CLI rollout: ~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl, lines {timestamp, type, payload}."""
+    """Codex CLI rollout: ~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl, lines {timestamp, type,
+    payload}."""
     out = pr.Transcript()
     cur: pr.Message | None = None
     turns = 0
@@ -175,7 +181,8 @@ def _ms(time: dict[str, object], key: str, mid: str) -> float:
 
 
 def _opencode_message(mid: str, data: str, out: pr.Transcript) -> None:
-    """Add one assistant row: model time = created to streamed, tool time = streamed to completed."""
+    """Add one assistant row: model time = created to streamed, tool time = streamed to
+    completed."""
     d = json.loads(data)
     time = d.get("time") if isinstance(d, dict) else None
     if not isinstance(time, dict):
@@ -199,7 +206,8 @@ def _opencode_message(mid: str, data: str, out: pr.Transcript) -> None:
 
 
 def read_opencode(db: Path, session: str | None = None) -> pr.Transcript:
-    """OpenCode sqlite: session_message rows; assistant data has time.{created,streamed,completed} in ms."""
+    """OpenCode sqlite: session_message rows; assistant data has time.{created,streamed,completed}
+    in ms."""
     out = pr.Transcript()
     con = sqlite3.connect(db.resolve().as_uri() + "?mode=ro", uri=True)
     try:
@@ -216,7 +224,8 @@ def read_opencode(db: Path, session: str | None = None) -> pr.Transcript:
                 raise ValueError(f"no opencode sessions in {db}")
             sid = row[0]
         rows = con.execute(
-            "select id, type, time_created, data from session_message where session_id=? order by seq",
+            "select id, type, time_created, data from session_message where session_id=? order by "
+            "seq",
             (sid,),
         )
         for mid, mtype, created, data in rows:

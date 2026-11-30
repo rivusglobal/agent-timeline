@@ -30,16 +30,17 @@ class Timeline(unittest.TestCase):
         self.assertAlmostEqual(total["human wait"], 20 * 60 + 20, delta=1)  # the human read the PR for 20m20s
         self.assertAlmostEqual(total["async wait"], 14 * 60, delta=1)  # the background suite ran 14m
 
-    def test_human_wait_carries_context(self):
-        data, _ = build()
+    def test_message_text_never_reaches_the_page(self):
+        data, html = build()
         label = next(r[6] for r in data["rows"] if r[3] == "human wait")
-        self.assertIn("Agent said: The client now retries 5xx", label)
-        self.assertIn("You then: Yes, same for the refunds client", label)
+        self.assertEqual(label, "Waiting for your next prompt")
+        for text in ("The client now retries 5xx", "Yes, same for the refunds client", "Agent said"):
+            self.assertNotIn(text, html)
 
     def test_no_detail_drops_every_label(self):
         data, html = build("--no-detail")
         self.assertTrue(all(r[6] == "" for r in data["rows"]))
-        self.assertNotIn("Agent said", html)
+        self.assertNotIn("payments", html)
 
     def test_thin_blocks_are_hoverable(self):
         _, html = build()

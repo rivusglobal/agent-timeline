@@ -2,12 +2,13 @@
 
 Run: ``python agent_timeline.py [transcript] [--out FILE] [--open] [--no-detail] [--card FILE.svg]``.
 Supports Claude Code, Codex CLI and OpenCode. Phase accounting is ``phase_report.py`` (the page and
-``analyze`` read the same intervals); this module adds subagent lanes and the HTML page.
+``analyze`` read the same intervals); this module adds subagent lanes and the HTML page, and
+``subagents.py`` the critical path, concurrency and token totals.
 
-Each block carries a label taken from the tool call (a command line, a file name, a search pattern; wait blocks also carry a 200-character
-snippet of the agent's last message and of the prompt that ended the wait). Labels are
-redacted by pattern, which is BEST EFFORT: it misses secrets in unusual shapes. ``--no-detail`` drops every label,
-subagent type and subagent description, and is the only guarantee that nothing sensitive reaches the page.
+Each block carries a label taken from the tool call (a command line, a file name, a search pattern).
+Labels are redacted by pattern, which is BEST EFFORT: it misses secrets in unusual shapes. Assistant and
+user message text is never stored. ``--no-detail`` drops every label, subagent type and subagent
+description, and is the only guarantee that nothing sensitive reaches the page.
 """
 
 from __future__ import annotations
@@ -18,11 +19,13 @@ import os
 import subprocess
 import sys
 import tempfile
-from dataclasses import astuple, dataclass
+from collections.abc import Iterable
+from dataclasses import astuple, dataclass, replace
 from pathlib import Path
 
 import phase_report as pr
 import adapters
+import subagents as agents
 
 IDLE_DISPLAY_S = 90.0  # long gaps are drawn this wide so they do not swallow the axis
 ROUND_DIGITS = 3
@@ -31,6 +34,9 @@ TEMPLATE = Path(__file__).with_name("template.html")
 PLACEHOLDER = "__DATA__"
 AGENTS = ("claude", "codex", "opencode")
 SUBAGENT_TYPE_HIDDEN = "subagent"
+AGENT_FILE_GLOB = "**/agent-*.jsonl"  # subagents, including the ones a workflow run launches
+AGENT_FILE_PREFIX = "agent-"
+PARENT_KEY = "parentAgentId"
 
 
 @dataclass(frozen=True)
@@ -63,6 +69,9 @@ class SubagentSpan:
     end: float
     by: dict[str, float]
     segs: tuple[SubRow, ...]
+    key: str  # the agent id (its file name without ``agent-``)
+    parent: str  # the id of the subagent that launched it, or "" for the main session
+    use: agents.UsageTotals
 
 
 @dataclass(frozen=True)
@@ -75,12 +84,16 @@ class Page:
     t0: float
     subs: tuple[SubagentSpan, ...]
     skipped_lines: int
+    crit: agents.CriticalPath
+    par: agents.Concurrency
+    lead_use: agents.UsageTotals
 
 
 def find_transcript(session: str | None, agent: str | None) -> tuple[str, Path]:
     """(agent, path) of the newest matching session.
 
-    Without ``--session`` Claude sessions come from the current directory's project only; another project's session
+    Without ``--session`` Claude sessions come from the current directory's project only; another
+    project's session
     is never picked silently.
     """
     home = Path.home()
@@ -118,23 +131,43 @@ def read(agent: str, path: Path, session: str | None) -> pr.Transcript:
 
 
 def segments(tr: pr.Transcript) -> list[pr.Interval]:
-    """Every interval ``analyze`` charges. Nothing is dropped: the page skips blips too narrow to see at draw time."""
+    """Every interval ``analyze`` charges. Nothing is dropped: the page skips blips too narrow to
+    see at draw time."""
     return pr.build_intervals(tr).intervals
 
 
 def _meta_text(meta: dict[str, object], key: str, source: Path) -> str:
-    value = meta.get(key)
+    """The string at ``key``; a missing key is empty (noted), a value that is not a string fails."""
+    if key not in meta:
+        _note(f"{source} has no {key!r}; it is left empty")
+        return ""
+    value = meta[key]
     if not isinstance(value, str):
         raise TypeError(f"{source}: expected a string {key!r}")
     return value
 
 
-def _read_meta(meta_file: Path) -> tuple[str, str]:
-    """(agentType, description) of a subagent from its ``.meta.json`` sidecar."""
-    meta = json.loads(meta_file.read_text(encoding="utf-8"))
+def _note(text: str) -> None:
+    sys.stderr.write(f"agent-timeline: {text}\n")
+
+
+def _read_meta(meta_file: Path) -> tuple[str, str, str]:
+    """(agentType, description, launching agent id or "") of a subagent from its ``.meta.json``
+    sidecar. Only a subagent launched by another subagent carries ``parentAgentId``. A sidecar
+    that is missing or unreadable leaves all three empty (and is noted)."""
+    try:
+        meta = json.loads(meta_file.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as err:
+        _note(f"no usable metadata at {meta_file} ({err}); its type and description are empty")
+        return "", "", ""
     if not isinstance(meta, dict):
         raise TypeError(f"{meta_file}: expected a JSON object")
-    return _meta_text(meta, "agentType", meta_file), _meta_text(meta, "description", meta_file)
+    parent = _meta_text(meta, PARENT_KEY, meta_file) if PARENT_KEY in meta else ""
+    return (
+        _meta_text(meta, "agentType", meta_file),
+        _meta_text(meta, "description", meta_file),
+        parent,
+    )
 
 
 def _subagent_span(f: Path, t0: float, detail: bool) -> tuple[SubagentSpan, int] | None:
@@ -144,7 +177,7 @@ def _subagent_span(f: Path, t0: float, detail: bool) -> tuple[SubagentSpan, int]
     stamps += [e.ts for e in tr.user_events]
     if not stamps:
         return None
-    agent_type, desc = _read_meta(f.with_suffix(".meta.json"))
+    agent_type, desc, parent = _read_meta(f.with_suffix(".meta.json"))
     by: dict[str, float] = {}
     for s in segs:
         by[s.phase.value] = by.get(s.phase.value, 0.0) + round(s.dur, ROUND_DIGITS)
@@ -168,17 +201,100 @@ def _subagent_span(f: Path, t0: float, detail: bool) -> tuple[SubagentSpan, int]
             )
             for s in segs
         ),
+        key=f.stem.removeprefix(AGENT_FILE_PREFIX),
+        parent=parent,
+        use=agents.usage_totals(tr),
     )
     return span, tr.skipped_lines
 
 
+def _line_count(f: Path) -> int:
+    with f.open("rb") as handle:
+        return sum(1 for _ in handle)
+
+
+def _one_file_per_agent(files: list[Path]) -> list[Path]:
+    """``files`` with each agent id once: the copy with the most lines, the first path on a tie."""
+    by_key: dict[str, list[Path]] = {}
+    for f in files:
+        by_key.setdefault(f.stem.removeprefix(AGENT_FILE_PREFIX), []).append(f)
+    chosen: list[Path] = []
+    for key, copies in by_key.items():
+        best = max(copies, key=_line_count)  # max keeps the first of equals; copies are sorted
+        if len(copies) > 1:
+            _note(f"agent {key} has {len(copies)} transcripts; counted once from {best}")
+        chosen.append(best)
+    return chosen
+
+
+def _top_level_where_parent_is_unusable(
+    spans: list[SubagentSpan],
+) -> tuple[SubagentSpan, ...]:
+    """``spans`` with a launcher that has no transcript, or that closes a launcher cycle (an agent
+    that launches itself included), made top-level (noted)."""
+    parents = {s.key: s.parent for s in spans}
+    for s in spans:
+        seen = {s.key}
+        cur = s.key
+        while parents[cur]:
+            parent = parents[cur]
+            if parent not in parents:
+                _note(f"agent {cur} was launched by {parent}, which has no transcript; top-level")
+                parents[cur] = ""
+            elif parent in seen:
+                _note(f"agent {cur} closes a launcher cycle through {parent}; made top-level")
+                parents[cur] = ""
+            else:
+                seen.add(parent)
+                cur = parent
+    return tuple(replace(s, parent=parents[s.key]) for s in spans)
+
+
 def subagents(path: Path, t0: float, detail: bool) -> tuple[tuple[SubagentSpan, ...], int]:
-    """One span per Claude Code subagent of this session, and the lines skipped reading them."""
+    """One span per Claude Code subagent of this session, and the lines skipped reading them.
+    Spans are ordered by start, then agent id."""
     folder = path.parent / path.stem / pr.SUBAGENT_DIR
-    files = sorted(folder.glob("*.jsonl")) if folder.is_dir() else []
-    found = [r for r in (_subagent_span(f, t0, detail) for f in files) if r is not None]
-    spans = tuple(sorted((s for s, _ in found), key=lambda s: s.start))
-    return spans, sum(skipped for _, skipped in found)
+    files = sorted(folder.glob(AGENT_FILE_GLOB)) if folder.is_dir() else []
+    found = [r for r in (_subagent_span(f, t0, detail) for f in _one_file_per_agent(files)) if r]
+    ordered = sorted((s for s, _ in found), key=lambda s: (s.start, s.key))
+    return _top_level_where_parent_is_unusable(ordered), sum(skipped for _, skipped in found)
+
+
+def _runners(
+    tr: pr.Transcript, subs: tuple[SubagentSpan, ...], t0: float, detail: bool
+) -> list[agents.Runner]:
+    """Every subagent, then every background job, as something that can be running."""
+    idle = {p.value for p in pr.WAIT_PHASES}
+    runners = [
+        agents.Runner(
+            (
+                ((f"{s.type}: {s.desc}" if s.desc else s.type) or "subagent (no metadata)")
+                if detail
+                else f"subagent #{i + 1}"
+            ),
+            s.type,
+            i,
+            agents.merge_spans((g.start, g.start + g.dur) for g in s.segs if g.phase not in idle),
+        )
+        for i, s in enumerate(subs)
+    ]
+    jobs = agents.background_jobs(tr, {s.key for s in subs}, t0)
+    return runners + [
+        agents.Runner(
+            label if detail else f"background job #{k + 1}",
+            agents.JOB_TYPE,
+            -1,
+            agents.merge_spans([span]),
+        )
+        for k, (label, span) in enumerate(jobs)
+    ]
+
+
+def _lead_spans(
+    segs: list[pr.Interval], t0: float, phases: Iterable[pr.Phase]
+) -> list[agents.Span]:
+    wanted = set(phases)
+    return [(s.ts - t0, s.ts - t0 + s.dur) for s in segs if s.phase in wanted]
 
 
 def build(agent: str, path: Path, session: str | None, detail: bool = True) -> Page:
@@ -207,6 +323,9 @@ def build(agent: str, path: Path, session: str | None, detail: bool = True) -> P
         )
         shift += s.dur - shown
     subs, sub_skipped = subagents(path, t0, detail) if agent == "claude" else ((), 0)
+    runners = _runners(tr, subs, t0, detail)
+    waits = _lead_spans(segs, t0, [pr.Phase.ASYNC_WAIT])
+    working = _lead_spans(segs, t0, set(pr.Phase) - set(pr.WAIT_PHASES))
     return Page(
         span=max(r.shown_start + r.shown_dur for r in rows),
         real_span=max(r.real_start + r.real_dur for r in rows),
@@ -216,11 +335,36 @@ def build(agent: str, path: Path, session: str | None, detail: bool = True) -> P
         t0=t0,
         subs=subs,
         skipped_lines=tr.skipped_lines + sub_skipped,
+        crit=agents.critical_path(waits, runners),
+        par=agents.concurrency(
+            [*agents.merge_spans(working), *(sp for r in runners if r.sub >= 0 for sp in r.spans)],
+            waits,
+            _lead_spans(segs, t0, [pr.Phase.IDLE]),
+        ),
+        lead_use=agents.usage_totals(tr),
     )
 
 
+def _usage_json(u: agents.UsageTotals) -> dict[str, object]:
+    return {
+        "requests": u.requests,
+        "with_usage": u.with_usage,
+        "input": u.input,
+        "output": u.output,
+        "cache_read": u.cache_read,
+        "cache_create": u.cache_create,
+        "models": [list(m) for m in u.models],
+    }
+
+
+def _rounded(values: Iterable[float]) -> list[float]:
+    return [round(v, ROUND_DIGITS) for v in values]
+
+
 def page_json(page: Page) -> dict[str, object]:
-    """The page as the JSON object the template reads (rows are arrays; the field order is the contract)."""
+    """The page as the JSON object the template reads (rows are arrays; the field order is the
+    contract)."""
+    index = {s.key: i for i, s in enumerate(page.subs)}
     return {
         "span": page.span,
         "real_span": page.real_span,
@@ -237,9 +381,34 @@ def page_json(page: Page) -> dict[str, object]:
                 "end": s.end,
                 "by": s.by,
                 "segs": [list(astuple(g)) for g in s.segs],
+                "parent": index.get(s.parent, -1),
+                "use": _usage_json(s.use),
             }
             for s in page.subs
         ],
+        "lead_use": _usage_json(page.lead_use),
+        "crit": {
+            "total": round(page.crit.total_s, ROUND_DIGITS),
+            "all_done": round(page.crit.all_done_s, ROUND_DIGITS),
+            "woken_early": round(page.crit.woken_early_s, ROUND_DIGITS),
+            "blockers": [
+                {
+                    "label": b.label,
+                    "type": b.kind,
+                    "sub": b.sub,
+                    "secs": round(b.secs, ROUND_DIGITS),
+                }
+                for b in page.crit.blockers
+            ],
+            "segs": [[*_rounded([g.start, g.dur]), g.blocker] for g in page.crit.segs],
+        },
+        "par": {
+            "peak": page.par.peak,
+            "average": round(page.par.average, ROUND_DIGITS),
+            "dead_s": round(page.par.dead_s, ROUND_DIGITS),
+            "dead": [_rounded(d) for d in page.par.dead],
+            "rows": [[*_rounded([s, d]), c] for s, d, c in page.par.rows],
+        },
     }
 
 
@@ -253,7 +422,8 @@ _SCRIPT_ESCAPES = (
 
 
 def embed_json(page: Page) -> str:
-    """JSON safe inside a <script> element: log text cannot close it or open a comment (valid JSON escapes only)."""
+    """JSON safe inside a <script> element: log text cannot close it or open a comment (valid JSON
+    escapes only)."""
     text = json.dumps(page_json(page))
     for char, escape in _SCRIPT_ESCAPES:
         text = text.replace(char, escape)
@@ -265,7 +435,8 @@ def render_html(page: Page) -> str:
 
 
 def _write_page(html: str, out: Path | None) -> Path:
-    """Write to ``out``, or to a fresh private temp file (0600, never an existing or symlinked path)."""
+    """Write to ``out``, or to a fresh private temp file (0600, never an existing or symlinked
+    path)."""
     if out is not None:
         out.write_text(html, encoding="utf-8")
         return out
@@ -319,7 +490,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument(
         "--no-detail",
         action="store_true",
-        help="drop labels, subagent types and descriptions (the only way to guarantee nothing sensitive is shown)",
+        help=(
+            "drop labels, subagent types and descriptions "
+            "(the only way to guarantee nothing sensitive is shown)"
+        ),
     )
     ap.add_argument("--open", action="store_true")
     ap.add_argument("--card", type=Path, metavar="FILE.svg", help="also write a 1200x630 share card (numbers only, no labels)")

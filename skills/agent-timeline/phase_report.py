@@ -1,11 +1,11 @@
-#!/usr/bin/env python
+#!/usr/bin/env python3
 """Where did a Claude Code session's wall-clock time go, by development phase.
 
 Reads transcripts (``~/.claude/projects/<proj>/<session>.jsonl``, subagent files
 too) and splits wall time into phases a developer cares about:
 
 * ``implementing``    model time spent producing Edit/Write calls + their execution
-* ``local commands``  tests, lint, type-check, builds (``make test*``, pytest, ruff, mypy ...)
+* ``local commands``  tests, lint, type-check, builds (pytest, ruff, mypy ...)
 * ``waiting/polling`` sleep/until loops, Monitor, ScheduleWakeup, TaskOutput
 * ``git/PR``          git and gh commands
 * ``reading``         Read/Grep/Glob/Web/ToolSearch
@@ -39,7 +39,7 @@ Reading the numbers:
   brace text like ``{while: 1}``, and the misses ``timeout -k 5 10 sleep``, ``bash -xc`` and
   ``FOO="a b" sleep``, which classify as other shell).
 
-Usage: ``python scripts/session_phase_report.py <transcript.jsonl | dir> [--days N]``
+Usage: ``python phase_report.py <transcript.jsonl | dir> [--days N]``
 """
 
 from __future__ import annotations
@@ -51,7 +51,7 @@ import sys
 import time
 from bisect import bisect_right
 from collections import defaultdict
-from dataclasses import dataclass, field
+from dataclasses import astuple, dataclass, field
 from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
@@ -59,6 +59,7 @@ from typing import Any
 
 DESCRIPTION = "Wall-clock time per development phase from Claude Code transcripts."
 HUMAN_ORIGIN_KIND = "human"
+NOTIFICATION_ORIGIN_KIND = "task-notification"
 SUBAGENT_DIR = "subagents"
 RECORD_TYPES = ("assistant", "user")
 
@@ -84,21 +85,30 @@ IDLE_CUTOFF_S = 1800.0
 NOT_ACTIVE = (Phase.HUMAN_WAIT, Phase.IDLE)
 MINUTES_THRESHOLD_S = 90.0
 
+_NOTIFICATION_RE = re.compile(r"<task-id>([^<]+)</task-id>\s*<tool-use-id>([^<]+)</tool-use-id>")
+_USAGE_KEYS = (
+    "input_tokens",
+    "output_tokens",
+    "cache_read_input_tokens",
+    "cache_creation_input_tokens",
+)
 _WAIT_TOOLS = {"ScheduleWakeup", "Monitor", "TaskOutput", "TaskStop"}
 _EDIT_TOOLS = {"Edit", "Write", "NotebookEdit"}
 _READ_TOOLS = {"Read", "Grep", "Glob", "ToolSearch", "WebFetch", "WebSearch", "LSP"}
 _DELEGATE_TOOLS = {"Agent", "Workflow", "SendMessage", "Task"}
 # Command position = line start, after ; & | ( or a newline, after do/then/else, or after `{`.
 _WAIT_RE = re.compile(
-    r"(^|[;&|(\n][ \t]*|\b(?:do|then|else)\s+|\{\s*)(sleep|until|while|pgrep|watch)\b|\bjob_liveness\b"
+    r"(^|[;&|(\n][ "
+    r"\t]*|\b(?:do|then|else)\s+|\{\s*)(sleep|until|while|pgrep|watch)\b|\bjob_liveness\b"
 )
-# Wrappers stripped before looking at the command itself: `cd dir &&`, `FOO=1`, time/nohup/exec/env/command,
+# Wrappers stripped before looking at the command itself: `cd dir &&`, `FOO=1`,
+# time/nohup/exec/env/command,
 # `timeout 60`, and `bash -c '`.
 _PREFIX_RE = re.compile(
     r"^\s*(?:cd\s+\S+\s*(?:&&|;)\s*|\w+=\S*\s+|(?:time|nohup|exec|command|env)\s+|timeout\s+\S+\s+|(?:ba|z)?sh\s+-l?c\s+['\"]?)+"
 )
 _COMMANDS_RE = re.compile(
-    r"\bmake\s+(test|lint|rivus-validate|setup)|\bpytest\b|\bvitest\b|\bnpm\s+(run\s+)?(test|lint|build)\b"
+    r"\bmake\s+(test|lint|check|build)|\bpytest\b|\bvitest\b|\bnpm\s+(run\s+)?(test|lint|build)\b"
     r"|\bruff\b|\bmypy\b|\bblack\b|\btsc\b|selftest|\bbounded_test_gate\b"
 )
 _LEADING_GIT_RE = re.compile(r"^\s*(git|gh)\s")
@@ -106,7 +116,8 @@ _GIT_RE = re.compile(r"(^|[;&|(\n][ \t]*)(git|gh)\s")
 
 
 def classify_tool(name: str, tool_input: dict[str, Any]) -> Phase:
-    """Phase of one tool call. A command that STARTS with git/gh is git even if its text says "sleep"."""
+    """Phase of one tool call. A command that STARTS with git/gh is git even if its text says
+    "sleep"."""
     if name in _WAIT_TOOLS:
         return Phase.WAITING
     if name in _EDIT_TOOLS:
@@ -130,7 +141,8 @@ def classify_tool(name: str, tool_input: dict[str, Any]) -> Phase:
 
 
 def epoch_seconds(raw: str) -> float:
-    """Epoch seconds of an ISO timestamp; a naive one (no zone) is a ValueError, not a local-time guess."""
+    """Epoch seconds of an ISO timestamp; a naive one (no zone) is a ValueError, not a local-time
+    guess."""
     parsed = datetime.fromisoformat(raw.replace("Z", "+00:00"))
     if parsed.tzinfo is None:
         raise ValueError("naive timestamp")
@@ -145,9 +157,12 @@ class ToolUse:
     label: str = ""
 
 
-# Bare user:pw@ text is deliberately over-redacted (echo a:b@c too): a leaked secret costs more than a hidden label.
-# Best effort: it catches common credential shapes, not every secret. Only dropping labels guarantees none leak.
-# Every quantifier is bounded and the keyword clause starts at a literal, so no input makes it super-linear.
+# Bare user:pw@ text is deliberately over-redacted (echo a:b@c too): a leaked secret costs more than
+# a hidden label.
+# Best effort: it catches common credential shapes, not every secret. Only dropping labels
+# guarantees none leak.
+# Every quantifier is bounded and the keyword clause starts at a literal, so no input makes it
+# super-linear.
 SECRET_RE = re.compile(
     r"(?i)("
     r"bearer\s+[\w.\-~+/=]+"
@@ -162,7 +177,8 @@ SECRET_RE = re.compile(
     r"|--[\w-]{0,30}(?:password|passwd|token|secret|api-key)[= ]\S+"
     r"|\s--cookie(?:\s+|=)(?:\"[^\"]*\"|'[^']*'|\S+)"
     r"|\s-b(?:\s+|(?=[\"']))(?:\"[^\"]*=[^\"]*\"|'[^']*=[^']*'|[^\s\"']*=\S*)"
-    r"|(?:sshpass|redis-cli|twine|docker login|az login|xfreerdp)[^|;&\n]{0,80}?\s-[pa](?:\s+|(?=\S))\S+"
+    r"|(?:sshpass|redis-cli|twine|docker login|az "
+    r"login|xfreerdp)[^|;&\n]{0,80}?\s-[pa](?:\s+|(?=\S))\S+"
     r"|\bxfreerdp\b[^|;&\n]{0,200}?\s/p:\S+"
     r"|\b(?:mysql\w*|mariadb\w*|psql|pg_dump\w*|7z\w*|unzip|zip)\b[^|;&\n]{0,80}?\s-p\S+|\s-u\s{0,3}\S+:\S+"
     r"|[?&](?:key|sid|session\w{0,10}|auth\w{0,10})=[^&\s]+"
@@ -172,22 +188,11 @@ SECRET_RE = re.compile(
 )
 REDACT_INPUT_LIMIT = 4000
 LABEL_LIMIT = 140
-CONTEXT_LIMIT = 200
-
-
-def snippet(content: object) -> str:
-    """Redacted one-line start of a message's text (a str, or the text blocks of a content list)."""
-    if isinstance(content, list):
-        content = " ".join(
-            str(b.get("text", "")) for b in content if isinstance(b, dict) and b.get("type") == "text"
-        )
-    if not isinstance(content, str):
-        return ""
-    return redact(" ".join(content.split()))[:CONTEXT_LIMIT]
 
 
 def redact(text: str) -> str:
-    """``text`` with credential-looking spans replaced (best effort), after cutting it to a bounded length."""
+    """``text`` with credential-looking spans replaced (best effort), after cutting it to a bounded
+    length."""
     return SECRET_RE.sub("[redacted]", text[:REDACT_INPUT_LIMIT])
 
 
@@ -215,19 +220,39 @@ def label_tool(name: str, tool_input: dict[str, Any], limit: int = LABEL_LIMIT) 
     return f"{shown}: {text[:limit]}" if text else shown
 
 
+@dataclass(frozen=True)
+class Usage:
+    """Token counts the log records for one request."""
+
+    input: int
+    output: int
+    cache_read: int
+    cache_create: int
+
+
 @dataclass
 class Message:
     first_ts: float
     last_ts: float
     tools: list[ToolUse] = field(default_factory=list)
-    text: str = ""  # last assistant text, redacted and cut (wait-block context only)
+    model: str = ""  # as recorded; empty when the log has none
+    usage: Usage | None = None  # None when the log carries no (or partial) usage for the request
 
 
 @dataclass(frozen=True)
 class UserEvent:
     ts: float
     human: bool
-    text: str = ""  # the human's prompt, redacted and cut (wait-block context only)
+
+
+@dataclass(frozen=True)
+class Notification:
+    """A background task's completion notice: ``task_id`` is the subagent id for a subagent and
+    ``tool_use_id`` the launching call."""
+
+    ts: float
+    task_id: str
+    tool_use_id: str
 
 
 @dataclass
@@ -239,20 +264,22 @@ class Transcript:
         default_factory=list
     )  # (start, end) of each context compaction
     compaction_labels: list[str] = field(default_factory=list)
+    notifications: list[Notification] = field(default_factory=list)
     skipped_lines: int = 0
 
 
 def merge_compactions(
     compactions: list[tuple[float, float]], labels: list[str]
 ) -> tuple[list[tuple[float, float]], list[str]]:
-    """Sorted, non-overlapping compactions: duplicated or overlapping boundary records (a replayed session) merge.
+    """Sorted, non-overlapping compactions: duplicated or overlapping boundary records (a replayed
+    session) merge.
 
     A merged span keeps the label of its longest member.
     """
     merged: list[tuple[float, float]] = []
     merged_labels: list[str] = []
     longest: list[float] = []
-    for (cs, ce), label in sorted(zip(compactions, labels)):
+    for (cs, ce), label in sorted(zip(compactions, labels, strict=True)):
         if merged and cs < merged[-1][1]:
             merged[-1] = (merged[-1][0], max(merged[-1][1], ce))
             if ce - cs > longest[-1]:
@@ -310,7 +337,8 @@ def _is_human(rec: dict[str, Any], content: object) -> bool:
     origin = rec.get("origin")
     if isinstance(origin, dict):
         return origin.get("kind") == HUMAN_ORIGIN_KIND
-    # Older transcripts carry no origin: a prompt (text, or text/image blocks) that is not a hook (isMeta) is the human's.
+    # Older transcripts carry no origin: a prompt (text, or text/image blocks) that is not a hook
+    # (isMeta) is the human's.
     return isinstance(content, (str, list)) and not rec.get("isMeta")
 
 
@@ -340,7 +368,8 @@ def _add_compaction(out: Transcript, rec: dict[str, Any]) -> None:
 
 
 def _parse_record(line: str, out: Transcript) -> _Record | None:
-    """One transcript line as a message record, or None (counting it in ``skipped_lines`` if it is corrupt)."""
+    """One transcript line as a message record, or None (counting it in ``skipped_lines`` if it is
+    corrupt)."""
     try:
         rec = json.loads(line)
     except (json.JSONDecodeError, RecursionError):
@@ -382,13 +411,28 @@ def _tool_uses(content: object) -> list[tuple[str, str, dict[str, Any]]]:
     return found
 
 
+def _merged_usage(known: Usage | None, raw: object) -> Usage | None:
+    """``known`` raised to the counts in ``raw`` (a message's lines repeat its usage; the largest
+    wins). A usage object without all four counts is no usage."""
+    if not isinstance(raw, dict):
+        return known
+    counts = [n for n in (raw.get(key) for key in _USAGE_KEYS) if type(n) is int]
+    if len(counts) != len(_USAGE_KEYS):
+        return known
+    seen = Usage(*counts)
+    if known is None:
+        return seen
+    return Usage(*(max(a, b) for a, b in zip(astuple(known), astuple(seen), strict=True)))
+
+
 def _add_assistant(out: Transcript, r: _Record) -> None:
     if r.message.get("model") == "<synthetic>":
         return
     mid = str(r.message.get("id") or r.raw.get("uuid"))
     cur = out.messages.setdefault(mid, Message(r.ts, r.ts))
     cur.last_ts = max(cur.last_ts, r.ts)
-    cur.text = snippet(r.message.get("content")) or cur.text
+    cur.model = str(r.message.get("model") or cur.model)
+    cur.usage = _merged_usage(cur.usage, r.message.get("usage"))
     for tool_use_id, name, tool_input in _tool_uses(r.message.get("content")):
         if any(t.tool_use_id == tool_use_id for t in cur.tools):
             continue  # the same message replayed (resumed/forked session)
@@ -402,10 +446,30 @@ def _add_assistant(out: Transcript, r: _Record) -> None:
         )
 
 
+def _text_of(content: object) -> str:
+    """The text of a message body: a string, or the text blocks of a content list."""
+    if isinstance(content, str):
+        return content
+    blocks = content if isinstance(content, list) else []
+    return " ".join(
+        str(b.get("text", "")) for b in blocks if isinstance(b, dict) and b.get("type") == "text"
+    )
+
+
+def _add_notification(out: Transcript, r: _Record, content: object) -> None:
+    origin = r.raw.get("origin")
+    if not (isinstance(origin, dict) and origin.get("kind") == NOTIFICATION_ORIGIN_KIND):
+        return
+    found = _NOTIFICATION_RE.search(_text_of(content))
+    if found is not None:
+        out.notifications.append(Notification(r.ts, found.group(1), found.group(2)))
+
+
 def _add_user(out: Transcript, r: _Record) -> None:
     if r.raw.get("isCompactSummary"):
         return  # the synthetic summary written by /compact is not a human prompt
     content = r.message.get("content")
+    _add_notification(out, r, content)
     results = (
         [b for b in content if isinstance(b, dict) and b.get("type") == "tool_result"]
         if isinstance(content, list)
@@ -413,8 +477,7 @@ def _add_user(out: Transcript, r: _Record) -> None:
     )
     for block in results:
         out.result_ts[str(block.get("tool_use_id"))] = r.ts
-    human = False if results else _is_human(r.raw, content)
-    out.user_events.append(UserEvent(r.ts, human=human, text=snippet(content) if human else ""))
+    out.user_events.append(UserEvent(r.ts, human=False if results else _is_human(r.raw, content)))
 
 
 def read_transcript(path: Path) -> Transcript:
@@ -435,7 +498,8 @@ def read_transcript(path: Path) -> Transcript:
 
 @dataclass(frozen=True)
 class Interval:
-    """One stretch of wall time charged to one phase. ``background`` names the launch an async wait waited on."""
+    """One stretch of wall time charged to one phase. ``background`` names the launch an async wait
+    waited on."""
 
     ts: float
     dur: float
@@ -481,7 +545,8 @@ def _pieces(
 
 @dataclass(frozen=True)
 class _Charge:
-    """How to charge a window: its phase and label, and the label used when it turns out to be an idle gap."""
+    """How to charge a window: its phase and label, and the label used when it turns out to be an
+    idle gap."""
 
     phase: Phase
     model: bool
@@ -491,7 +556,8 @@ class _Charge:
 
 
 def _carved(tr: Transcript, start: float, end: float, charge: _Charge) -> list[Interval]:
-    """The window minus compaction time (charged once, as its own interval); idle if still too long."""
+    """The window minus compaction time (charged once, as its own interval); idle if still too
+    long."""
     pieces = _pieces(start, end, tr.compactions)
     dur = sum(length for _, length in pieces)
     if dur > IDLE_CUTOFF_S:
@@ -514,7 +580,8 @@ class _ToolCharge:
 def _tool_intervals(
     tr: Transcript, m: Message, start: float | None, floor: float, bg: _Background
 ) -> _ToolCharge:
-    """Model turn (from ``start``) then tool wait (from ``floor``) of a message that called tools."""
+    """Model turn (from ``start``) then tool wait (from ``floor``) of a message that called
+    tools."""
     matched = [
         (max(0.0, tr.result_ts[t.tool_use_id] - m.last_ts), t)
         for t in m.tools
@@ -549,13 +616,6 @@ _HUMAN_WAIT = _Charge(
 )
 
 
-def _human_wait(before: str, after: str) -> _Charge:
-    """The human-wait charge, labelled with what the agent last said and the prompt that ended the wait."""
-    ctx = (f"\nAgent said: {before}" if before else "") + (f"\nYou then: {after}" if after else "")
-    note = _HUMAN_WAIT.idle_note + ctx.replace("{", "{{").replace("}", "}}")  # idle_note goes through str.format
-    return _Charge(_HUMAN_WAIT.phase, _HUMAN_WAIT.model, _HUMAN_WAIT.label + ctx, note)
-
-
 def _wait_intervals(
     tr: Transcript, m: Message, events: list[UserEvent], bg: _Background, floor: float
 ) -> tuple[list[Interval], float]:
@@ -569,7 +629,7 @@ def _wait_intervals(
     if gap > IDLE_CUTOFF_S:
         bg.phase, bg.label = None, ""
     if nxt.human:  # a queued prompt does not end a background job
-        charge = _human_wait(m.text, nxt.text)
+        charge = _HUMAN_WAIT
     else:
         idle = "Agent finished; after {dur} a hook or background result resumed it (not a prompt)"
         why = (
@@ -582,24 +642,28 @@ def _wait_intervals(
     return _carved(tr, begin, nxt.ts, charge), nxt.ts
 
 
+def _next_human_ts(
+    events: list[UserEvent], next_human: list[int | None], end: float
+) -> float | None:
+    """Timestamp of the first human event after ``end``, or None when no prompt follows."""
+    j = next_human[bisect_right(events, end, key=lambda e: e.ts)]
+    return None if j is None else events[j].ts
+
+
 def _closing_wait(
     tr: Transcript,
-    m: Message,
     end: float,
-    events: list[UserEvent],
-    next_human: list[int | None],
+    human_ts: float | None,
     next_first: float | None,
     floor: float,
 ) -> tuple[list[Interval], float]:
-    """Silence after the last tool result when the human's prompt follows with no further message between."""
-    i = bisect_right(events, end, key=lambda e: e.ts)
-    j = next_human[i]
-    if j is None:
+    """Silence after the last tool result when the human's prompt follows with no further message
+    between."""
+    if human_ts is None:
         return [], end
-    if next_first is not None and next_first <= events[j].ts:
+    if next_first is not None and next_first <= human_ts:
         return [], end
-    charge = _human_wait(m.text, events[j].text)
-    return _carved(tr, max(end, floor), events[j].ts, charge), events[j].ts
+    return _carved(tr, max(end, floor), human_ts, _HUMAN_WAIT), human_ts
 
 
 _THINK = _Charge(
@@ -611,10 +675,13 @@ _THINK = _Charge(
 
 
 def build_intervals(tr: Transcript) -> Accounting:
-    """Every interval charged to a phase. ``analyze`` totals and the timeline both read this, so they cannot differ.
+    """Every interval charged to a phase. ``analyze`` totals and the timeline both read this, so
+    they cannot differ.
 
-    Compaction time is its own interval and is carved out of whatever model turn, tool wait or silence it overlaps.
-    Every window starts no earlier than where the previous message's charged time ended, so nothing is charged twice.
+    Compaction time is its own interval and is carved out of whatever model turn, tool wait or
+    silence it overlaps.
+    Every window starts no earlier than where the previous message's charged time ended, so nothing
+    is charged twice.
     """
     events = sorted(tr.user_events, key=lambda e: e.ts)
     next_human: list[int | None] = [None] * (
@@ -624,7 +691,7 @@ def build_intervals(tr: Transcript) -> Accounting:
         next_human[k] = k if events[k].human else next_human[k + 1]
     intervals = [
         Interval(cs, ce - cs, Phase.COMPACTION, False, label)
-        for (cs, ce), label in zip(tr.compactions, tr.compaction_labels)
+        for (cs, ce), label in zip(tr.compactions, tr.compaction_labels, strict=True)
     ]
     calls: dict[Phase, int] = defaultdict(int)
     unmatched = 0
@@ -644,7 +711,8 @@ def build_intervals(tr: Transcript) -> Accounting:
             unmatched += charge.unmatched
             calls[charge.phase] += len(m.tools)
             next_first = messages[n + 1].first_ts if n + 1 < len(messages) else None
-            closing, end = _closing_wait(tr, m, charge.end, events, next_human, next_first, floor)
+            human_ts = _next_human_ts(events, next_human, charge.end)
+            closing, end = _closing_wait(tr, charge.end, human_ts, next_first, floor)
             intervals += closing
             floor = max(floor, m.last_ts, charge.end, end)
             continue
@@ -657,7 +725,7 @@ def build_intervals(tr: Transcript) -> Accounting:
     return Accounting(intervals, dict(calls), unmatched)
 
 
-_WAIT_PHASES = (Phase.IDLE, Phase.HUMAN_WAIT, Phase.ASYNC_WAIT)
+WAIT_PHASES = (Phase.IDLE, Phase.HUMAN_WAIT, Phase.ASYNC_WAIT)
 
 
 def analyze(path: Path) -> Analysis:
@@ -669,7 +737,7 @@ def analyze(path: Path) -> Analysis:
         res.totals[phase].calls += n
     for iv in acc.intervals:
         column = res.totals[iv.phase]
-        if iv.phase in _WAIT_PHASES:
+        if iv.phase in WAIT_PHASES:
             column.idle_s += iv.dur
         elif iv.model:
             column.model_s += iv.dur
@@ -694,7 +762,8 @@ def render(title: str, res: Analysis) -> str:
     idle = totals[Phase.IDLE].total_s if Phase.IDLE in totals else 0.0
     lines = [
         f"== {title}: {res.files} file(s) ==",
-        f"{'phase':<22}{'model s':>10}{'tool s':>10}{'idle s':>10}{'total s':>10}{'% active':>10}{'calls':>8}",
+        f"{'phase':<22}{'model s':>10}{'tool s':>10}{'idle s':>10}"
+        f"{'total s':>10}{'% active':>10}{'calls':>8}",
     ]
     for phase, t in sorted(totals.items(), key=lambda kv: -kv[1].total_s):
         if phase in NOT_ACTIVE:
@@ -704,7 +773,8 @@ def render(title: str, res: Analysis) -> str:
             f"{phase.value:<22}{t.model_s:>10.0f}{t.tool_s:>10.0f}{t.idle_s:>10.0f}{t.total_s:>10.0f}{share:>9.1f}%{t.calls:>8}"
         )
     lines.append(
-        f"active total {active:.0f}s; human wait {human:.0f}s; idle gaps >{IDLE_CUTOFF_S / 60:.0f}min {idle:.0f}s "
+        f"active total {active:.0f}s; human wait {human:.0f}s; idle gaps "
+        f">{IDLE_CUTOFF_S / 60:.0f}min {idle:.0f}s "
         "(last two excluded from % active)"
     )
     if res.background:
@@ -712,7 +782,8 @@ def render(title: str, res: Analysis) -> str:
         for key, secs in sorted(res.background.items(), key=lambda kv: -kv[1]):
             lines.append(f"  {key:<34}{secs:>8.0f}s")
     lines.append(
-        f"skipped {res.skipped_lines} unparseable line(s); {res.unmatched_tools} tool call(s) with no result"
+        f"skipped {res.skipped_lines} unparseable line(s); {res.unmatched_tools} tool call(s) with "
+        "no result"
     )
     return "\n".join(lines)
 
@@ -731,7 +802,8 @@ def main(argv: list[str] | None = None) -> int:
     for path in _files(args.target, args.days):
         (subagents if SUBAGENT_DIR in path.parts else main_sessions).merge(analyze(path))
     sys.stdout.write(
-        "Totals are session-seconds summed over files (concurrent sessions add up); do not add the two sections.\n"
+        "Totals are session-seconds summed over files (concurrent sessions add up); do not add the "
+        "two sections.\n"
     )
     for title, res in (("main sessions", main_sessions), ("subagents", subagents)):
         if res.files:

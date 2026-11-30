@@ -49,7 +49,7 @@ For a 41-minute session, the page tells you:
 
 | Phase | Time | |
 |---|---|---|
-| human wait | 20 min | the agent asked "Want me to do the refunds client too?" and sat until you answered |
+| human wait | 20 min | the agent finished, asked a question, and sat until you answered |
 | async wait | 14 min | idle on a background test run it could have checked sooner |
 | local commands | 2.4 min | the payments test run |
 | waiting/polling | 1.2 min | `sleep 55; gh pr checks` |
@@ -64,25 +64,25 @@ A 40-minute session is rarely 40 minutes of work. Some of it is the model thinki
 agent-timeline reads it for you and draws it.
 
 <p align="center">
-  <img src="https://rivusglobal.github.io/agent-timeline/assets/demo.gif" width="880" alt="Demo: hover a 1px block, a test run, a 20-minute human wait with the agent's last message and your reply, an async wait, then zoom into the first 75 seconds and hover the hairlines.">
+  <img src="https://rivusglobal.github.io/agent-timeline/assets/demo.gif" width="880" alt="Demo: hover a 1px block, a test run, a 20-minute human wait and an async wait, then zoom in and hover the hairlines.">
 </p>
 
 ## What you get
 
 - **A lane per phase.** Implementing, local commands, waiting/polling, git/PR, reading, delegation, thinking, context compaction, async wait, human wait. Faded = model time before a call.
 - **Hover anything.** Even a 1px block: hit-testing is by lane and time with a few pixels of tolerance, so hairline blocks and the gaps between them still answer. Click to pin.
-- **Context on the waits.** A "human wait" block shows what the agent had just said and the prompt that ended the wait, so you can tell *why* it sat for 20 minutes.
+- **Who the lead waited on.** For sessions with subagents: a critical path that charges each stretch of async wait to the subagent or background job that finished last, a per-subagent phase table, a parallelism strip (how many agents ran at once, and the dead time when none did) and request and token totals per subagent and role.
 - **Zoom, pan, minimap, phase filters,** and per-window stats for exactly what is on screen.
 - **"How to deliver faster."** Known patterns matched against your session, biggest saving first: serial lookups that could be one parallel message, sleep loops, subagents run back to back.
 - **Honest numbers.** A built-in "How these numbers are computed" section. Gaps over 30 minutes are drawn as idle, shortened on the axis, real on the tooltip.
 
 <p align="center">
-  <img src="https://rivusglobal.github.io/agent-timeline/assets/hover.png" width="880" alt="The same page with a human-wait block pinned: Agent said: the client now retries 5xx responses..., You then: Yes, same for the refunds client.">
+  <img src="https://rivusglobal.github.io/agent-timeline/assets/hover.png" width="880" alt="The same page with the 20-minute human-wait block pinned: Waiting for your next prompt.">
 </p>
 
 ### A real session: ~27 hours of savings found
 
-One week of a real Claude Code session on a trading codebase: 163 h of wall clock, 77.7 h tracked, 412 subagents. agent-timeline flags **~27 h (35%) that could be saved**, and the headline sits right above the timeline so it is the first thing you see. The biggest findings: subagents run one after another instead of in parallel, 78% of tracked time spent idle on background jobs, and slow git/PR calls. Estimates are rough and overlapping findings are counted once.
+One week of a real Claude Code session: 163 h of wall clock, 77.7 h tracked, 412 subagents. agent-timeline flags **~27 h (35%) that could be saved**, and the headline sits right above the timeline so it is the first thing you see. The biggest findings: subagents run one after another instead of in parallel, 78% of tracked time spent idle on background jobs, and slow git/PR calls. Estimates are rough and overlapping findings are counted once.
 
 <p align="center">
   <img src="https://rivusglobal.github.io/agent-timeline/assets/real-session.png" width="880" alt="A real week-long session: the headline reads ~27.02 h could be saved of 77.73 h tracked (35%), above the KPI cards and the zoomable timeline with a lane per phase.">
@@ -105,7 +105,7 @@ One week of a real Claude Code session on a trading codebase: 163 h of wall cloc
 /plugin install agent-timeline@agent-timeline
 ```
 
-**Any other agent, or no agent:** it is plain Python 3.12, standard library only.
+**Any other agent, or no agent:** it is plain Python 3.11 or newer, standard library only.
 
 ```bash
 git clone https://github.com/rivusglobal/agent-timeline
@@ -128,7 +128,7 @@ python agent_timeline.py --open                      # newest session on this ma
 python agent_timeline.py --agent claude|codex|opencode
 python agent_timeline.py --session <id-prefix>
 python agent_timeline.py path/to/session.jsonl --out timeline.html
-python agent_timeline.py --no-detail --open          # share-safe: phases and durations only
+python agent_timeline.py --no-detail --open          # share-safe: phase names and durations only
 python agent_timeline.py --card card.svg             # 1200x630 share card: wall clock and who you waited on (numbers only)
 ```
 
@@ -142,7 +142,14 @@ In Claude Code, `/agent-timeline` does the same and tells you the two or three t
 
 ## Privacy
 
-Everything runs locally; the page is one file with no network calls. Each block carries a short label from the tool call itself (a Bash description or first command line, a file name, a search pattern), and wait blocks carry a 200-character snippet of the agent's last message and of your next prompt. All of it is redacted for common secret shapes, which is **best effort**. Before you share a page, run it with `--no-detail`: that drops every label, snippet and subagent description and leaves phase names and durations only.
+agent-timeline reads your agent's own session logs (`~/.claude/projects`, `~/.codex/sessions`, `~/.local/share/opencode/opencode.db`, or the file you pass) and writes one HTML file. It runs entirely on your machine: no network calls, no telemetry, and the page makes none either. It never modifies the logs.
+
+- **What ends up in the page:** timestamps, phase names, tool names, subagent ids, token counts, and a short label for each block taken from the tool call itself (a Bash description or first command line, a file name, a search pattern, a subagent task). Labels are cut to 140 characters and redacted for common secret shapes. Redaction is pattern based, so it is **best effort**: an unusual secret shape can slip through.
+- **What never does:** the text of your prompts or of the agent's replies. It is not stored, not even a snippet.
+- **Before you share a page**, run it with `--no-detail`. That drops every label, subagent type and subagent description and leaves phase names, durations and counts only. It is the only guarantee. A page made without it should be treated like your terminal history.
+- The default output file is created private (`0600`) in your temp directory, never over an existing file or through a symlink.
+
+To report a vulnerability or a secret the redaction missed, see [SECURITY.md](SECURITY.md).
 
 ## FAQ
 
@@ -157,4 +164,4 @@ Not yet. Cursor's own transcripts carry no per-call timestamps (it can still *ru
 
 ## License
 
-[MIT](LICENSE).
+[MIT](LICENSE). See also the [changelog](CHANGELOG.md), [contributing guide](.github/CONTRIBUTING.md), [security policy](SECURITY.md) and [code of conduct](CODE_OF_CONDUCT.md).

@@ -1,6 +1,6 @@
 # agent-timeline
 
-Find the time your agent wasted.
+Bring 10x speedup to your agents by micro-managing them.
 
 [![A 25 second demo: the headline number, the timeline, a zoom on the worst offender, and the minutes left to fix.](docs/assets/demo.gif)](https://rivusglobal.github.io/agent-timeline/)
 

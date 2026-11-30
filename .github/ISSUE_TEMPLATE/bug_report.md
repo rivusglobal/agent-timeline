@@ -1,7 +1,10 @@
 ---
 name: Bug report
 about: The timeline is wrong, missing a session, or the script fails
+title: ''
 labels: bug
+assignees: ''
+
 ---
 
 **What happened**

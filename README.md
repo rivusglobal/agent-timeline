@@ -8,6 +8,11 @@ Bring 10x speedup to your agents by micro-managing them.
 
 agent-timeline reads the log of a Claude Code, Codex CLI or OpenCode session and draws where the time went. Editing, tests, polling, git, subagents and the time the agent sat waiting for you each get a lane. You get one HTML file you can zoom and hover, plus a ranked list of what to change. It runs on your machine and sends nothing anywhere.
 
+It ships two skills that work as a loop:
+
+- **`agent-timeline`** shows where a session's time went: the zoomable page, the ranked findings, the terminal summary.
+- **`micromanage`** turns that diagnosis into standing rules for your agent (decide instead of asking, watch jobs instead of polling, launch independent work in parallel, split the critical path), then measures again so you see what changed. See [From the numbers to rules](#from-the-numbers-to-rules).
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-dark.png">
   <img src="docs/assets/hero-light.png" alt="The report for the sample session: 49.2 minutes could be saved out of 3.81 hours tracked, a lane per phase, a parallelism strip and one row per subagent with the critical path in lime.">

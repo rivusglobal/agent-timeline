@@ -12,6 +12,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+from front_page import front_page
 from playwright.sync_api import Page, sync_playwright
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -54,7 +55,7 @@ def build_pages() -> Path:
     subprocess.run([sys.executable, str(ROOT / "scripts" / "make_showcase.py"), str(SHOWCASE)], check=True)
     subprocess.run([sys.executable, str(ROOT / "scripts" / "make_sample.py"), str(ROOT / "examples" / "sample-session.jsonl")], check=True)
     subprocess.run([sys.executable, str(TOOL), str(SESSION), "--out", str(DOCS / "demo.html")], check=True)
-    shutil.copy(DOCS / "demo.html", DOCS / "index.html")
+    (DOCS / "index.html").write_text(front_page((DOCS / "demo.html").read_text()), encoding="utf-8")
     return DOCS / "demo.html"
 
 

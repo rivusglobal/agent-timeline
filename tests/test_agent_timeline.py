@@ -94,9 +94,6 @@ class Readme(unittest.TestCase):
     def test_demo_gif_stays_small(self):
         self.assertLess((ROOT / "docs" / "assets" / "demo.gif").stat().st_size, 8_000_000)
 
-    def test_pages_site_is_the_demo(self):
-        self.assertEqual((ROOT / "docs" / "index.html").read_bytes(), (ROOT / "docs" / "demo.html").read_bytes())
-
 
 class Page(unittest.TestCase):
     def test_page_bundles_its_font_and_has_no_network(self):

@@ -504,6 +504,8 @@ CARD_PHASES = ("human wait", "async wait", "waiting/polling", "local commands")
 
 
 def _hours(sec: float) -> str:
+    if sec < 60:
+        return f"{sec:.0f} s"
     return f"{sec / 3600:.1f} h" if sec >= 3600 else f"{sec / 60:.0f} min"
 
 

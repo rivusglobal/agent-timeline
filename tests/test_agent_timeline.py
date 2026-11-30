@@ -44,6 +44,11 @@ class Timeline(unittest.TestCase):
         self.assertEqual(project_dir_name("C:\\Users\\me\\my app"), "C--Users-me-my-app")
         self.assertEqual(project_dir_name("/home/me/.config/my_app"), "-home-me--config-my-app")
 
+    def test_short_durations_are_not_rounded_to_zero_minutes(self):
+        sys.path.insert(0, str(SCRIPT.parent))
+        from agent_timeline import _hours
+        self.assertEqual([_hours(5), _hours(59.4), _hours(90), _hours(7200)], ["5 s", "59 s", "2 min", "2.0 h"])
+
     def test_since_counts_only_the_tail(self):
         full, _ = build()
         tail, _ = build("--since", "10m")

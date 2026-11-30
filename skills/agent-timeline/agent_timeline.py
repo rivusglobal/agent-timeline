@@ -1,6 +1,6 @@
 """Zoomable phase timeline of one agent session -> self-contained HTML.
 
-Run: ``python agent_timeline.py [transcript] [--out FILE] [--open] [--no-detail] [--card FILE.svg] [--json]``.
+Run: ``python agent_timeline.py [transcript] [--out FILE] [--open] [--no-detail] [--card FILE.svg] [--json] [--since 90m]``.
 Supports Claude Code, Codex CLI and OpenCode. Phase accounting is ``phase_report.py`` (the page and
 ``analyze`` read the same intervals); this module adds subagent lanes and the HTML page, and
 ``subagents.py`` the critical path, concurrency and token totals.
@@ -22,6 +22,7 @@ import argparse
 import base64
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -143,6 +144,31 @@ def segments(tr: pr.Transcript) -> list[pr.Interval]:
     return pr.build_intervals(tr).intervals
 
 
+SINCE_UNITS = {"s": 1, "m": 60, "h": 3600, "d": 86400}
+
+
+def parse_since(text: str) -> float:
+    """Seconds in ``90m`` / ``2h`` / ``1.5h`` / ``45s`` / ``1d``."""
+    m = re.fullmatch(r"(\d+(?:\.\d+)?)([smhd])", text)
+    if not m or float(m[1]) <= 0:
+        raise argparse.ArgumentTypeError(f"{text!r} is not a window like 90m, 2h or 45s")
+    return float(m[1]) * SINCE_UNITS[m[2]]
+
+
+def clip(segs: list[pr.Interval], cutoff: float | None) -> list[pr.Interval]:
+    """``segs`` limited to the time at or after ``cutoff`` (epoch seconds); a block that straddles it
+    keeps only the part inside."""
+    if cutoff is None:
+        return segs
+    return [replace(s, ts=max(s.ts, cutoff), dur=s.ts + s.dur - max(s.ts, cutoff)) for s in segs if s.ts + s.dur > cutoff]
+
+
+def _since_usage(tr: pr.Transcript, cutoff: float | None) -> pr.Transcript:
+    if cutoff is None:
+        return tr
+    return replace(tr, messages={k: m for k, m in tr.messages.items() if m.last_ts >= cutoff})
+
+
 def _meta_text(meta: dict[str, object], key: str, source: Path) -> str:
     """The string at ``key``; a missing key is empty (noted), a value that is not a string fails."""
     if key not in meta:
@@ -177,11 +203,13 @@ def _read_meta(meta_file: Path) -> tuple[str, str, str]:
     )
 
 
-def _subagent_span(f: Path, t0: float, detail: bool) -> tuple[SubagentSpan, int] | None:
+def _subagent_span(f: Path, t0: float, detail: bool, cutoff: float | None) -> tuple[SubagentSpan, int] | None:
     tr = pr.read_transcript(f)
-    segs = segments(tr)
+    segs = clip(segments(tr), cutoff)
     stamps = [m.first_ts for m in tr.messages.values()] + [m.last_ts for m in tr.messages.values()]
     stamps += [e.ts for e in tr.user_events]
+    if cutoff is not None:
+        stamps = [max(t, cutoff) for t in stamps if t >= cutoff] + [s.ts for s in segs]
     if not stamps:
         return None
     agent_type, desc, parent = _read_meta(f.with_suffix(".meta.json"))
@@ -210,7 +238,7 @@ def _subagent_span(f: Path, t0: float, detail: bool) -> tuple[SubagentSpan, int]
         ),
         key=f.stem.removeprefix(AGENT_FILE_PREFIX),
         parent=parent,
-        use=agents.usage_totals(tr),
+        use=agents.usage_totals(_since_usage(tr, cutoff)),
     )
     return span, tr.skipped_lines
 
@@ -257,18 +285,18 @@ def _top_level_where_parent_is_unusable(
     return tuple(replace(s, parent=parents[s.key]) for s in spans)
 
 
-def subagents(path: Path, t0: float, detail: bool) -> tuple[tuple[SubagentSpan, ...], int]:
+def subagents(path: Path, t0: float, detail: bool, cutoff: float | None = None) -> tuple[tuple[SubagentSpan, ...], int]:
     """One span per Claude Code subagent of this session, and the lines skipped reading them.
     Spans are ordered by start, then agent id."""
     folder = path.parent / path.stem / pr.SUBAGENT_DIR
     files = sorted(folder.glob(AGENT_FILE_GLOB)) if folder.is_dir() else []
-    found = [r for r in (_subagent_span(f, t0, detail) for f in _one_file_per_agent(files)) if r]
+    found = [r for r in (_subagent_span(f, t0, detail, cutoff) for f in _one_file_per_agent(files)) if r]
     ordered = sorted((s for s, _ in found), key=lambda s: (s.start, s.key))
     return _top_level_where_parent_is_unusable(ordered), sum(skipped for _, skipped in found)
 
 
 def _runners(
-    tr: pr.Transcript, subs: tuple[SubagentSpan, ...], t0: float, detail: bool
+    tr: pr.Transcript, subs: tuple[SubagentSpan, ...], t0: float, detail: bool, cutoff: float | None = None
 ) -> list[agents.Runner]:
     """Every subagent, then every background job, as something that can be running."""
     idle = {p.value for p in pr.WAIT_PHASES}
@@ -285,7 +313,8 @@ def _runners(
         )
         for i, s in enumerate(subs)
     ]
-    jobs = agents.background_jobs(tr, {s.key for s in subs}, t0)
+    floor = 0.0 if cutoff is None else cutoff - t0
+    jobs = [(label, (max(a, floor), b)) for label, (a, b) in agents.background_jobs(tr, {s.key for s in subs}, t0) if b > floor]
     return runners + [
         agents.Runner(
             label if detail else f"background job #{k + 1}",
@@ -304,12 +333,16 @@ def _lead_spans(
     return [(s.ts - t0, s.ts - t0 + s.dur) for s in segs if s.phase in wanted]
 
 
-def build(agent: str, path: Path, session: str | None, detail: bool = True) -> Page:
-    """The page's data: idle gaps drawn ``IDLE_DISPLAY_S`` wide at most, real times kept per row."""
+def build(agent: str, path: Path, session: str | None, detail: bool = True, since: float | None = None) -> Page:
+    """The page's data: idle gaps drawn ``IDLE_DISPLAY_S`` wide at most, real times kept per row.
+    With ``since`` only the last ``since`` seconds of the session are drawn and counted."""
     tr = read(agent, path, session)
     segs = sorted(segments(tr), key=lambda s: s.ts)
     if not segs:
         raise SystemExit("no timed activity in this transcript")
+    cutoff = max(s.ts + s.dur for s in segs) - since if since else None
+    segs = clip(segs, cutoff)
+    tr = _since_usage(tr, cutoff)
     t0 = segs[0].ts
     rows: list[Row] = []
     shift = 0.0  # real seconds removed by compressing idle gaps
@@ -329,8 +362,8 @@ def build(agent: str, path: Path, session: str | None, detail: bool = True) -> P
             )
         )
         shift += s.dur - shown
-    subs, sub_skipped = subagents(path, t0, detail) if agent == "claude" else ((), 0)
-    runners = _runners(tr, subs, t0, detail)
+    subs, sub_skipped = subagents(path, t0, detail, cutoff) if agent == "claude" else ((), 0)
+    runners = _runners(tr, subs, t0, detail, cutoff)
     waits = _lead_spans(segs, t0, [pr.Phase.ASYNC_WAIT])
     working = _lead_spans(segs, t0, set(pr.Phase) - set(pr.WAIT_PHASES))
     return Page(
@@ -535,6 +568,7 @@ def main(argv: list[str] | None = None) -> int:
             "(the only way to guarantee nothing sensitive is shown)"
         ),
     )
+    ap.add_argument("--since", type=parse_since, metavar="WINDOW", help="only draw and count the last WINDOW of the session, e.g. 90m, 2h, 45s")
     ap.add_argument("--open", action="store_true")
     ap.add_argument("--json", action="store_true", help="print the numbers (phases, waits, critical path, parallelism) as JSON instead of the page path")
     ap.add_argument("--card", type=Path, metavar="FILE.svg", help="also write a 1200x630 share card (numbers only, no labels)")
@@ -544,7 +578,7 @@ def main(argv: list[str] | None = None) -> int:
     else:
         agent, path = find_transcript(a.session, a.agent)
     sys.stderr.write(f"agent-timeline: reading {agent} session {path}\n")
-    page = build(agent, path, a.session if agent == "opencode" else None, detail=not a.no_detail)
+    page = build(agent, path, a.session if agent == "opencode" else None, detail=not a.no_detail, since=a.since)
     if page.skipped_lines:
         sys.stderr.write(f"agent-timeline: skipped {page.skipped_lines} unparseable line(s)\n")
     out = _write_page(render_html(page), a.out)

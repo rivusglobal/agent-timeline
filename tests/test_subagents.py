@@ -118,6 +118,21 @@ class Session(unittest.TestCase):
         self.assertNotIn("scan the code", json.dumps(data))
 
 
+class Json(unittest.TestCase):
+    def test_json_summary_feeds_the_micromanage_skill(self):
+        out = subprocess.run([sys.executable, str(SKILL / "agent_timeline.py"), str(ROOT / "examples" / "showcase" / "5a1c9e02.jsonl"),
+                              "--out", str(Path(tempfile.mkdtemp()) / "t.html"), "--json", "--no-detail"],
+                             check=True, capture_output=True, text=True).stdout
+        data = json.loads(out)
+        self.assertEqual(data["subagents"], 9)
+        self.assertAlmostEqual(data["human_waits"]["longest_s"], 20.3 * 60, delta=2)
+        self.assertEqual(data["critical_path"]["blockers"][0]["label"], "blocker #1")
+        self.assertNotIn("changelog", out)
+        skill = (ROOT / "skills" / "micromanage" / "SKILL.md").read_text()
+        for key in ("phase_s", "human_waits", "critical_path", "parallelism", "async_wait_s", "dead_s"):
+            self.assertIn(key, skill)
+
+
 class Showcase(unittest.TestCase):
     def test_showcase_session_tells_the_demo_story(self):
         data = render(ROOT / "examples" / "showcase" / "5a1c9e02.jsonl")

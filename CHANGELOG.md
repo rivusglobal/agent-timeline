@@ -5,6 +5,7 @@ All notable changes to this project. Format follows [Keep a Changelog](https://k
 ## [0.2.0] - unreleased
 
 ### Added
+- `micromanage` skill: turns the timeline's numbers into orchestration rules (default and proceed, never idle while a job runs, parallel subagents, keep something running) with a "do not stop" end-of-turn check and a re-measure step; `agent_timeline.py --json` prints those numbers.
 - Subagent views for Claude Code sessions: a critical path (which subagent or background job the lead waited on), per-subagent phase table, parallelism strip with dead time, and request/token totals per subagent and per agent type.
 - Subagents launched by other subagents (`parentAgentId`) and workflow-launched ones (`subagents/**/agent-*.jsonl`) are found; duplicate copies are counted once.
 - Tests for the critical path, parallelism, token totals, redaction and the no-detail page.

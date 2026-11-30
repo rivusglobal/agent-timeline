@@ -1,6 +1,7 @@
 <h1 align="center">agent-timeline</h1>
 
 <p align="center">
+  <strong>Speed up your agents 10x through micromanaging.</strong><br>
   <em>Your agent says it was "working" for 40 minutes. Where did the time go?</em>
 </p>
 
@@ -41,6 +42,10 @@
 </p>
 
 ---
+
+## Micromanage: from the picture to an agent that does not stop
+
+Seeing the waste is half of it. The bundled **`micromanage`** skill reads the same numbers (`agent_timeline.py --json`) and turns them into a few standing rules for your agent, each one backed by a measured signal: default and proceed instead of asking when the human wait is large, never idle while a job runs, no sleep-and-poll loops, launch independent subagents in one message, split the task that sets the critical path, always keep something running. It ends every turn with a "do not stop" check, offers the rules for your `CLAUDE.md` or `AGENTS.md` (it asks first), and re-measures a few sessions later so you see what actually changed. "10x" is the ambition; the second timeline is the proof, whatever it says. See [skills/micromanage/SKILL.md](skills/micromanage/SKILL.md).
 
 ## What the demo session says
 
@@ -121,6 +126,7 @@ python agent_timeline.py --agent claude|codex|opencode
 python agent_timeline.py --session <id-prefix>
 python agent_timeline.py path/to/session.jsonl --out timeline.html
 python agent_timeline.py --no-detail --open          # share-safe: phase names and durations only
+python agent_timeline.py --json                     # the numbers only (phases, waits, critical path, parallelism), for the micromanage skill
 python agent_timeline.py --card card.svg             # 1200x630 share card: wall clock and who you waited on (numbers only)
 ```
 

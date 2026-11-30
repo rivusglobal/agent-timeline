@@ -1,6 +1,6 @@
 """Zoomable phase timeline of one agent session -> self-contained HTML.
 
-Run: ``python agent_timeline.py [transcript] [--out FILE] [--open] [--no-detail] [--card FILE.svg]``.
+Run: ``python agent_timeline.py [transcript] [--out FILE] [--open] [--no-detail] [--card FILE.svg] [--json]``.
 Supports Claude Code, Codex CLI and OpenCode. Phase accounting is ``phase_report.py`` (the page and
 ``analyze`` read the same intervals); this module adds subagent lanes and the HTML page, and
 ``subagents.py`` the critical path, concurrency and token totals.
@@ -477,6 +477,31 @@ def render_card(page: Page) -> str:
     )
 
 
+def summary(page: Page, detail: bool) -> dict[str, object]:
+    """Numbers the micromanage skill turns into rules: seconds per phase, the longest human wait,
+    who the lead waited on, and how parallel the run was. Labels only with ``detail``."""
+    phases: dict[str, float] = {}
+    for r in page.rows:
+        phases[r.phase] = phases.get(r.phase, 0.0) + r.real_dur
+    human = [r.real_dur for r in page.rows if r.phase == "human wait"]
+    return {
+        "wall_s": round(page.real_span, ROUND_DIGITS),
+        "phase_s": {k: round(v, ROUND_DIGITS) for k, v in sorted(phases.items(), key=lambda kv: -kv[1])},
+        "human_waits": {"count": len(human), "longest_s": round(max(human, default=0.0), ROUND_DIGITS)},
+        "subagents": len(page.subs),
+        "critical_path": {
+            "async_wait_s": round(page.crit.total_s, ROUND_DIGITS),
+            "all_done_s": round(page.crit.all_done_s, ROUND_DIGITS),
+            "woken_early_s": round(page.crit.woken_early_s, ROUND_DIGITS),
+            "blockers": [
+                {"label": b.label if detail else f"blocker #{i + 1}", "type": b.kind if detail else "", "secs": round(b.secs, ROUND_DIGITS)}
+                for i, b in enumerate(page.crit.blockers[:5])
+            ],
+        },
+        "parallelism": {"peak": page.par.peak, "average": round(page.par.average, ROUND_DIGITS), "dead_s": round(page.par.dead_s, ROUND_DIGITS)},
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -496,6 +521,7 @@ def main(argv: list[str] | None = None) -> int:
         ),
     )
     ap.add_argument("--open", action="store_true")
+    ap.add_argument("--json", action="store_true", help="print the numbers (phases, waits, critical path, parallelism) as JSON instead of the page path")
     ap.add_argument("--card", type=Path, metavar="FILE.svg", help="also write a 1200x630 share card (numbers only, no labels)")
     a = ap.parse_args(argv)
     if a.transcript:
@@ -510,7 +536,7 @@ def main(argv: list[str] | None = None) -> int:
     if a.card:
         a.card.write_text(render_card(page), encoding="utf-8")
         sys.stdout.write(f"{a.card}\n")
-    sys.stdout.write(f"{out}\n")
+    sys.stdout.write(json.dumps(summary(page, not a.no_detail), indent=2) + "\n" if a.json else f"{out}\n")
     if a.open:
         opener = "open" if sys.platform == "darwin" else "xdg-open"
         subprocess.run([opener, str(out.resolve())], check=False)

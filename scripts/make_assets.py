@@ -119,8 +119,8 @@ def social(browser) -> None:
       p{{position:absolute;right:48px;top:52px;width:330px;font-size:19px;line-height:1.4;color:#5b574c}}
       .c{{position:absolute;left:48px;top:236px;width:1184px;height:430px;border:1px solid #cfc9bb;border-radius:8px 8px 0 0;overflow:hidden;background:#fff;
       box-shadow:0 12px 40px rgba(0,0,0,.12)}}.c img{{width:1184px;display:block}}</style>
-      <h1>Where did your agent's<br><em>time go?</em></h1>
-      <p>agent-timeline turns a Claude Code, Codex or OpenCode session into a zoomable timeline, and tells you what to change.</p>
+      <h1>Speed up your agents<br><em>10x through micromanaging.</em></h1>
+      <p>agent-timeline shows where a Claude Code, Codex or OpenCode session's time went, then the micromanage skill turns it into rules.</p>
       <div class="c"><img src="data:image/png;base64,{base64.b64encode(chart.read_bytes()).decode()}"></div>""")
     page.wait_for_load_state("load")
     page.screenshot(path=str(ASSETS / "social-preview.png"))
@@ -229,7 +229,7 @@ def story(browser, url: str, workdir: Path) -> Path:
           h.innerHTML = '<div id="lines"></div><div id="hookt"><b>' + total + ' of agent time.</b><i>Where did it go?</i></div>';
           h.querySelector('#lines').textContent = lines; document.body.appendChild(h);
           const c = document.createElement('div'); c.id = 'cta'; c.style.display = 'none';
-          c.innerHTML = '<b>agent-timeline</b><code>/plugin marketplace add rivusglobal/agent-timeline</code><span>One command. One HTML file. Nothing leaves your machine.</span>';
+          c.innerHTML = '<b>agent-timeline</b><span style="font:italic 400 34px Georgia,serif;color:#e0c46a">Speed up your agents 10x through micromanaging.</span><code>/plugin marketplace add rivusglobal/agent-timeline</code><span>One command. One HTML file. Nothing leaves your machine.</span>';
           document.body.appendChild(c);
           const k = document.createElement('div'); k.id = 'cap'; document.body.appendChild(k);
         }""",

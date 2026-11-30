@@ -142,6 +142,13 @@ class Showcase(unittest.TestCase):
         human = [r for r in data["rows"] if r[3] == "human wait"]
         self.assertAlmostEqual(sum(r[2] for r in human), 20.3 * 60, delta=2)
 
+    def test_every_showcase_subagent_has_a_model_for_its_tooltip(self):
+        for detail in ((), ("--no-detail",)):
+            data = render(ROOT / "examples" / "showcase" / "5a1c9e02.jsonl", *detail)
+            self.assertTrue(all(s["use"]["models"] for s in data["subs"]))
+        template = (SKILL / "template.html").read_text()
+        self.assertIn("${modelOf(s.use)}`;", template[template.index("function showSub"):template.index("function realAt")])
+
 
 if __name__ == "__main__":
     unittest.main()

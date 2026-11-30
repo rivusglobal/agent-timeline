@@ -15,7 +15,7 @@ class FrontPage(unittest.TestCase):
         demo = (ROOT / "docs" / "demo.html").read_text()
         index = (ROOT / "docs" / "index.html").read_text()
         self.assertEqual(index, front_page(demo))
-        self.assertIn("Find the time your agent wasted.", index)
+        self.assertIn("Bring 10x speedup to your agents by micro-managing them.", index)
         self.assertTrue((ROOT / "docs" / "assets" / "demo.gif").is_file())
         self.assertIn('src="assets/demo.gif"', index)
         self.assertNotIn("demo.gif", demo)

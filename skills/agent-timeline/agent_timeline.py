@@ -13,6 +13,11 @@ description, and is the only guarantee that nothing sensitive reaches the page.
 
 from __future__ import annotations
 
+import sys
+
+if sys.version_info < (3, 11):
+    sys.exit(f"agent-timeline needs Python 3.11 or newer (this is {sys.version_info.major}.{sys.version_info.minor}). Try python3.12 or python3.13.")
+
 import argparse
 import base64
 import json

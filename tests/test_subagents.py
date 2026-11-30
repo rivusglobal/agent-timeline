@@ -142,6 +142,11 @@ class Showcase(unittest.TestCase):
         human = [r for r in data["rows"] if r[3] == "human wait"]
         self.assertAlmostEqual(sum(r[2] for r in human), 20.3 * 60, delta=2)
 
+    def test_blocker_keys_are_wired_and_the_page_stays_offline(self):
+        template = (SKILL / "template.html").read_text()
+        self.assertIn("jumpBlocker(e.key==='n'?1:-1)", template)
+        self.assertEqual(re.findall(r"fetch\(|XMLHttpRequest|WebSocket|<link [^>]*href=[\"']?https?:|<script [^>]*src=", template), [])
+
     def test_every_showcase_subagent_has_a_model_for_its_tooltip(self):
         for detail in ((), ("--no-detail",)):
             data = render(ROOT / "examples" / "showcase" / "5a1c9e02.jsonl", *detail)

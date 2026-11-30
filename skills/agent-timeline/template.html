@@ -205,7 +205,11 @@ let md=false;
 const setFromMini=e=>{const r=N.getBoundingClientRect();const c=D.span*(e.clientX-r.left)/r.width,w=v1-v0;v0=c-w/2;v1=v0+w;clamp();draw()};
 N.addEventListener('pointerdown',e=>{md=true;N.setPointerCapture(e.pointerId);setFromMini(e)});
 N.addEventListener('pointermove',e=>{if(md)setFromMini(e)});N.addEventListener('pointerup',()=>md=false);
-window.addEventListener('keydown',e=>{if(e.key==='+'||e.key==='=')zoom(0.7,(W+X0)/2);if(e.key==='-')zoom(1.4,(W+X0)/2);if(e.key==='0')reset()});
+window.addEventListener('keydown',e=>{if(e.key==='+'||e.key==='=')zoom(0.7,(W+X0)/2);if(e.key==='-')zoom(1.4,(W+X0)/2);if(e.key==='0')reset();if((e.key==='n'||e.key==='p')&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&HASCRIT)jumpBlocker(e.key==='n'?1:-1)});
+let blockerAt=-1;
+function jumpBlocker(dir){const n=BL.length;if(!n)return;blockerAt=(blockerAt+dir+n)%n;const segs=CR.segs.filter(g=>g[2]===blockerAt);if(!segs.length)return;
+ const a=toDisp(Math.min(...segs.map(g=>g[0]))),z=toDisp(Math.max(...segs.map(g=>g[0]+g[1]))),w=Math.max(60,(z-a)*1.3);v0=a-w*0.1;v1=v0+w;clamp();draw();
+ pinned=-1;document.getElementById('tip').textContent=`Blocker ${blockerAt+1} of ${n}: ${BL[blockerAt].label}, the lead waited ${fmt(BL[blockerAt].secs)} on it. n next, p previous.`}
 // legend
 const tot={};D.rows.forEach(r=>tot[r[3]]=(tot[r[3]]||0)+r[2]);
 const lg=document.getElementById('legend');
@@ -271,7 +275,7 @@ function sortable(id,cols,rowsFn,click){const t=document.getElementById(id),head
  render();return render}
 if(HASCRIT){chip('critical','<i class="sw" style="background:var(--crit)"></i>critical path');
  document.getElementById('critcard').hidden=false;
- document.getElementById('critnote').textContent=`Lead async wait: ${fmt(CR.total)}. The blocker is the subagent or background job that stopped last before the lead resumed. See "How these numbers are computed". Highlighted on the lanes in the critical-path colour.`;
+ document.getElementById('critnote').textContent=`Lead async wait: ${fmt(CR.total)}. The blocker is the subagent or background job that stopped last before the lead resumed. Press n and p to step through the blockers. See "How these numbers are computed". Highlighted on the lanes in the critical-path colour.`;
  const crow=[...BL.map((b,i)=>({n:b.label,t:b.type,s:b.secs,i,sub:b.sub})),{n:'no blocker: all agents done (idle host, hook or human)',t:'-',s:CR.all_done,i:-1,sub:-1},{n:'no blocker: resumed while agents still running',t:'-',s:CR.woken_early,i:-2,sub:-1}].sort((a,b)=>b.s-a.s);
  sortable('crittab',[['Blocker',r=>r.n,r=>r.n,false],['Type',r=>r.t,r=>r.t,false],['Lead blocked',r=>r.s,r=>fmt(r.s),true],['Share of async wait',r=>r.s,r=>CR.total?pct1(r.s/CR.total):'-',true]],()=>crow,r=>{if(r.sub>=0)zoomTo(r.sub)});
  }

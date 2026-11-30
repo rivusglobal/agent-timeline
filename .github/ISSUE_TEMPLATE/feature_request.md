@@ -1,7 +1,10 @@
 ---
 name: Feature request
 about: A new agent, phase, view or suggestion
+title: ''
 labels: enhancement
+assignees: ''
+
 ---
 
 **What you want to see or do**

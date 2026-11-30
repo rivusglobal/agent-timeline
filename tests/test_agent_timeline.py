@@ -50,8 +50,16 @@ class Timeline(unittest.TestCase):
 class Readme(unittest.TestCase):
     def test_local_images_exist(self):
         text = (ROOT / "README.md").read_text()
-        for path in re.findall(r'src="https://rivusglobal\.github\.io/agent-timeline/(assets/[^"]+)"', text):
-            self.assertTrue((ROOT / "docs" / path).is_file(), path)
+        paths = re.findall(r'(?:src|srcset)="(docs/assets/[^"]+)"', text)
+        self.assertGreaterEqual(len(paths), 6)
+        for path in paths:
+            self.assertTrue((ROOT / path).is_file(), path)
+
+    def test_demo_gif_stays_small(self):
+        self.assertLess((ROOT / "docs" / "assets" / "demo.gif").stat().st_size, 8_000_000)
+
+    def test_pages_site_is_the_demo(self):
+        self.assertEqual((ROOT / "docs" / "index.html").read_bytes(), (ROOT / "docs" / "demo.html").read_bytes())
 
 
 class Card(unittest.TestCase):

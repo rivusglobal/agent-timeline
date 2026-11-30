@@ -96,7 +96,7 @@ def make_session(root: Path) -> Path:
 
 
 def render(session: Path, *extra: str) -> dict:
-    out = session.with_suffix(".html")
+    out = Path(tempfile.mkdtemp()) / "t.html"
     subprocess.run([sys.executable, str(SKILL / "agent_timeline.py"), str(session), "--out", str(out), *extra], check=True, capture_output=True)
     return json.loads(re.search(r"const D\s*=\s*(\{.*?\});\s*\n", out.read_text(), re.S).group(1))
 
@@ -116,6 +116,16 @@ class Session(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             data = render(make_session(Path(d)), "--no-detail")
         self.assertNotIn("scan the code", json.dumps(data))
+
+
+class Showcase(unittest.TestCase):
+    def test_showcase_session_tells_the_demo_story(self):
+        data = render(ROOT / "examples" / "showcase" / "5a1c9e02.jsonl")
+        self.assertEqual(len(data["subs"]), 9)
+        self.assertGreaterEqual(data["par"]["peak"], 5)
+        self.assertIn("general-purpose", {b["type"] for b in data["crit"]["blockers"]})
+        human = [r for r in data["rows"] if r[3] == "human wait"]
+        self.assertAlmostEqual(sum(r[2] for r in human), 20.3 * 60, delta=2)
 
 
 if __name__ == "__main__":

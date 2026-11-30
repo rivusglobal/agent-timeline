@@ -14,10 +14,10 @@ Write `read_<agent>(path) -> phase_report.Transcript` in `skills/agent-timeline/
 
 Any new text shown on the page must go through `phase_report.redact` and be dropped by `--no-detail`. A test must show both. Message text (what the agent or the human wrote) is never stored; do not add it back.
 
-## The sample session
+## The sample sessions
 
-`examples/sample-session.jsonl` and `docs/demo.html` are made up by `scripts/make_sample.py`. Never put a real session in this repo (no transcripts or pages). `docs/assets/real-session.png` is a screenshot of a real session that shows aggregate numbers only (no task titles, paths or message text), with the session id blanked out.
+`examples/sample-session.jsonl` (small, the tests assert its numbers) is made up by `scripts/make_sample.py`; `examples/showcase/` (6.5 hours, nine subagents, the README demo) is made up by `scripts/make_showcase.py`. Both are deterministic. Never put a real session in this repo (no transcripts, pages, screenshots or numbers taken from one).
 
-## Logo, banner and demo GIF
+## Demo media
 
-`assets/banner.png` (1280x640) is rendered from `scripts/banner.html` and is the one to upload as the repo's social preview. `assets/demo.gif`, `hero.png` and `hover.png` are captured from `docs/demo.html` by `scripts/make_assets.py`, so regenerate them if the page changes.
+`docs/demo.html` (also `docs/index.html`, the GitHub Pages site), the stills, `docs/assets/demo.gif`, `demo.mp4`, `poster.png` and `social-preview.png` are all produced from the showcase session by `python scripts/make_assets.py` (needs Playwright with Chrome, `gifski` and `ffmpeg`). Regenerate them whenever the page changes and keep `demo.gif` under 8 MB. `docs/assets/social-preview.png` (1280x640) is the one to upload as the repository's social preview (Settings, General).

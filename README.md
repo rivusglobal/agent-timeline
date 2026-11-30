@@ -1,7 +1,3 @@
-<p align="center">
-  <img src="https://rivusglobal.github.io/agent-timeline/assets/banner.png" width="880" alt="78 hours of agent time, about 27 of them avoidable: a real week-long session timeline with a lane per phase.">
-</p>
-
 <h1 align="center">agent-timeline</h1>
 
 <p align="center">
@@ -11,7 +7,7 @@
 <p align="center">
   <strong>A time breakdown for your AI coding agent sessions.</strong><br>
   Point it at a Claude Code, Codex or OpenCode session and it draws an interactive timeline<br>
-  of where the time went: coding, tests, polling, git, or just waiting on you.
+  of where the time went: coding, tests, polling, git, subagents, or just waiting on you.
 </p>
 
 <p align="center">
@@ -21,51 +17,59 @@
 </p>
 
 <p align="center">
-  <a href="https://rivusglobal.github.io/agent-timeline/demo.html"><b>Live demo</b></a> &nbsp;·&nbsp;
+  <a href="https://rivusglobal.github.io/agent-timeline/"><b>▶ Live interactive demo</b></a> &nbsp;·&nbsp;
   <code>/plugin marketplace add rivusglobal/agent-timeline</code> &nbsp;·&nbsp;
   <a href="https://github.com/rivusglobal/agent-timeline">⭐ Star if it saves you a wait</a>
 </p>
 
 <p align="center">
-  <a href="https://rivusglobal.github.io/agent-timeline/demo.html"><img src="https://rivusglobal.github.io/agent-timeline/assets/hero.png" width="880" alt="A session timeline: lanes per phase (implementing, local commands, waiting/polling, git/PR, human wait, async wait), a minimap, a pinned tooltip on a 20-minute human wait, and a list of what to change to deliver faster."></a>
+  <a href="https://rivusglobal.github.io/agent-timeline/"><img src="docs/assets/demo.gif" width="880" alt="25-second demo. A messy session log collapses into a timeline with a lane per phase, subagents, a parallelism strip and the critical path in red; zoom into a 20-minute human wait; hover an async wait to see which subagent the lead was blocked on; the headline counts up to about 1 hour that could be saved, and the list says what to change."></a>
+  <br>
+  <sub>25 seconds, from a made-up 6.5-hour session with 9 subagents. <a href="docs/assets/demo.mp4">MP4</a> · <a href="https://rivusglobal.github.io/agent-timeline/">try it live: hover, zoom, pin</a></sub>
+</p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-dark.png">
+    <img src="docs/assets/hero-light.png" width="880" alt="A session timeline: a headline saying about 1.05 hours could be saved of 4.2 tracked, KPI cards, one lane per phase, a parallelism strip, one row per subagent with the critical path in red, and a pinned tooltip on the 20-minute human wait.">
+  </picture>
 </p>
 
 <p align="center">
   <strong>One command. One self-contained HTML file. Zoom, drag, hover, pin.</strong><br>
-  <a href="https://rivusglobal.github.io/agent-timeline/demo.html">Open the live demo</a> (a made-up session, nothing real in it).
+  The demo is a made-up session (<a href="examples/showcase">examples/showcase</a>): nothing real in it.
 </p>
 
 ---
 
-## Demo
+## What the demo session says
 
-```console
-$ python agent_timeline.py --open
-agent-timeline: reading claude session ~/.claude/projects/.../3f2a91c0.jsonl
-/tmp/agent-timeline-x8k2.html          # opens in your browser
-```
+6.5 hours of wall clock, 3.9 hours of agent work, 9 subagents. agent-timeline flags **about 1 hour (25% of tracked time) that could be saved**, biggest first:
 
-For a 41-minute session, the page tells you:
-
-| Phase | Time | |
-|---|---|---|
-| human wait | 20 min | the agent finished, asked a question, and sat until you answered |
-| async wait | 14 min | idle on a background test run it could have checked sooner |
-| local commands | 2.4 min | the payments test run |
-| waiting/polling | 1.2 min | `sleep 55; gh pr checks` |
-| git/PR, reading, editing, thinking | ~3 min | everything else |
-
-Then **"How to deliver faster"** lists what to change, biggest saving first, for example: *"Waiting for you is 50% of tracked time. Batch questions into one message and let the agent continue past low-risk decisions."*
-
-**[Try it live in your browser](https://rivusglobal.github.io/agent-timeline/demo.html)**: hover any block, click to pin, scroll to zoom. It is a made-up session, nothing real in it.
-
-A 40-minute session is rarely 40 minutes of work. Some of it is the model thinking, some of it is tests, some of it is the agent polling a job it could have been told about, and a lot of it is waiting for you to type. The transcript has every timestamp. Nobody reads a transcript.
-
-agent-timeline reads it for you and draws it.
+| Finding | Why |
+|---|---|
+| 9 subagents ran 5.3 h in total, about 48 min saveable | one audit subagent ran 1.3 h while four finished early: keep them narrow, stop early |
+| 31% of tracked time is the agent idle on background work (~24 min) | the **critical path** names who the lead waited on: *update docs and the changelog* 20 min, *add tests* 12 min, *migrate webhooks* 11 min |
+| 3 subagents ran back to back in one chain (~19 min) | they did not depend on each other: launch them in one message |
+| 20 minutes waiting for you | batch the questions, let the agent continue past low-risk decisions |
 
 <p align="center">
-  <img src="https://rivusglobal.github.io/agent-timeline/assets/demo.gif" width="880" alt="Demo: hover a 1px block, a test run, a 20-minute human wait and an async wait, then zoom in and hover the hairlines.">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/zoom-dark.png">
+    <img src="docs/assets/zoom-light.png" width="880" alt="Zoomed into the 20-minute human wait: the agent finished at one point and nothing ran until the human answered; the next three subagents start one after another.">
+  </picture>
 </p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/critical-path-dark.png">
+    <img src="docs/assets/critical-path-light.png" width="880" alt="The critical path table: each blocker, its type, how long the lead was blocked on it and its share of the async wait.">
+  </picture>
+</p>
+
+A 40-minute session is rarely 40 minutes of work. Some of it is the model thinking, some of it is tests, some of it is the agent polling a job it could have been told about, some of it is subagents running one after another, and a lot of it is waiting for you to type. The transcript has every timestamp. Nobody reads a transcript.
+
+agent-timeline reads it for you and draws it.
 
 ## What you get
 
@@ -75,18 +79,6 @@ agent-timeline reads it for you and draws it.
 - **Zoom, pan, minimap, phase filters,** and per-window stats for exactly what is on screen.
 - **"How to deliver faster."** Known patterns matched against your session, biggest saving first: serial lookups that could be one parallel message, sleep loops, subagents run back to back.
 - **Honest numbers.** A built-in "How these numbers are computed" section. Gaps over 30 minutes are drawn as idle, shortened on the axis, real on the tooltip.
-
-<p align="center">
-  <img src="https://rivusglobal.github.io/agent-timeline/assets/hover.png" width="880" alt="The same page with the 20-minute human-wait block pinned: Waiting for your next prompt.">
-</p>
-
-### A real session: ~27 hours of savings found
-
-One week of a real Claude Code session: 163 h of wall clock, 77.7 h tracked, 412 subagents. agent-timeline flags **~27 h (35%) that could be saved**, and the headline sits right above the timeline so it is the first thing you see. The biggest findings: subagents run one after another instead of in parallel, 78% of tracked time spent idle on background jobs, and slow git/PR calls. Estimates are rough and overlapping findings are counted once.
-
-<p align="center">
-  <img src="https://rivusglobal.github.io/agent-timeline/assets/real-session.png" width="880" alt="A real week-long session: the headline reads ~27.02 h could be saved of 77.73 h tracked (35%), above the KPI cards and the zoomable timeline with a lane per phase.">
-</p>
 
 ## How it works
 
@@ -124,7 +116,7 @@ Inside this repo, `.cursor/rules/agent-timeline.mdc` already tells Cursor when t
 ## Use
 
 ```bash
-python agent_timeline.py --open                      # newest session on this machine
+python agent_timeline.py --open                      # newest session of this project
 python agent_timeline.py --agent claude|codex|opencode
 python agent_timeline.py --session <id-prefix>
 python agent_timeline.py path/to/session.jsonl --out timeline.html

@@ -13,7 +13,7 @@ diagnosis reads the log of a Claude Code, Codex CLI or OpenCode session and draw
 It ships two skills that work as a loop:
 
 - **`diagnosis`** shows where a session's time went: the zoomable page, the ranked findings, the terminal summary.
-- **`micromanage`** turns that diagnosis into standing rules for your agent (decide instead of asking, watch jobs instead of polling, launch independent work in parallel, split the critical path), then measures again so you see what changed. See [From the numbers to rules](#from-the-numbers-to-rules).
+- **`micromanage`** finds why your sessions stall: it opens the slowest moments in your real transcripts, audits what your `CLAUDE.md`, rules, permissions and hooks already say, and changes your setup only where it is at fault. It then measures again. See [From the numbers to rules](#from-the-numbers-to-rules).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-dark.png">
@@ -87,7 +87,14 @@ At the bottom, "How to deliver faster" lists the patterns it found, biggest savi
 
 ## From the numbers to rules
 
-The `micromanage` skill reads the same numbers (`agent_timeline.py --json`) and proposes a few standing rules for your agent, each tied to a signal: default and carry on when the human wait is large, do not idle while a job runs, no sleep-and-poll loops, start independent subagents in one message, split the task on the critical path. It ends each turn with a check that something is still running or armed, offers the rules for your `CLAUDE.md` or `AGENTS.md` (it asks first), and measures again a few sessions later. See [skills/micromanage/SKILL.md](skills/micromanage/SKILL.md).
+The `micromanage` skill does not hand out a standard list of rules. It works in this order:
+
+1. **Measure** many sessions (`agent_timeline.py --json`), drop idle time and scheduler-started sessions.
+2. **Find the moments.** The JSON lists the longest human waits and polling stretches with a UTC timestamp. The skill opens the transcript there and classifies each wait: avoidable question, permission prompt, legitimate gate, finished and reported, stopped early, foreground wait, serial subagents.
+3. **Audit your setup first.** It reads your `CLAUDE.md`, rules, `settings.json` permissions and hooks and asks: is this cause already covered? If so, why did the wait still happen (vague wording, buried, contradicted, needs enforcement)? Does a rule or hook cause the wait?
+4. **Change the least.** A permission or hook beats editing a rule, and editing a rule beats adding one. Each finding names the evidence, the file and line that says what today, the exact change and an upper-bound saving. It asks before touching your files, and measures again a week later.
+
+See [skills/micromanage/SKILL.md](skills/micromanage/SKILL.md).
 
 ## How it works
 

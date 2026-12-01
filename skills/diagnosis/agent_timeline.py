@@ -28,6 +28,7 @@ import sys
 import tempfile
 from collections.abc import Iterable
 from dataclasses import astuple, dataclass, replace
+from datetime import datetime, timezone
 from pathlib import Path
 
 import phase_report as pr
@@ -546,6 +547,17 @@ def headline(page: Page) -> str:
     return f"{_hours(tracked)} tracked" + (": " + ", ".join(parts) if parts else "") + ". Open the page for what to change."
 
 
+def top_blocks(page: Page, phase: str, detail: bool) -> list[dict[str, object]]:
+    """The five longest blocks of one phase with their UTC start, so the micromanage skill can open
+    the transcript at that moment and say why the session stopped there. Labels only with ``detail``."""
+    longest = sorted((r for r in page.rows if r.phase == phase), key=lambda r: -r.real_dur)[:5]
+    return [
+        {"at": datetime.fromtimestamp(page.t0 + r.real_start, timezone.utc).isoformat(timespec="seconds"),
+         "secs": round(r.real_dur, ROUND_DIGITS), **({"label": r.label} if detail else {})}
+        for r in longest
+    ]
+
+
 def summary(page: Page, detail: bool) -> dict[str, object]:
     """Numbers the micromanage skill turns into rules: seconds per phase, the longest human wait,
     who the lead waited on, and how parallel the run was. Labels only with ``detail``."""
@@ -556,7 +568,8 @@ def summary(page: Page, detail: bool) -> dict[str, object]:
     return {
         "wall_s": round(page.real_span, ROUND_DIGITS),
         "phase_s": {k: round(v, ROUND_DIGITS) for k, v in sorted(phases.items(), key=lambda kv: -kv[1])},
-        "human_waits": {"count": len(human), "longest_s": round(max(human, default=0.0), ROUND_DIGITS)},
+        "human_waits": {"count": len(human), "longest_s": round(max(human, default=0.0), ROUND_DIGITS), "top": top_blocks(page, "human wait", detail)},
+        "polling_top": top_blocks(page, "waiting/polling", detail),
         "subagents": len(page.subs),
         "critical_path": {
             "async_wait_s": round(page.crit.total_s, ROUND_DIGITS),

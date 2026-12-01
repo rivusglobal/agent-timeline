@@ -10,7 +10,7 @@ Generates a self-contained interactive HTML (wheel zoom, drag pan, minimap, phas
 ## Run
 
 ```bash
-python ~/.claude/skills/diagnosis/agent_timeline.py --open
+python ~/.claude/skills/diagnosis/diagnosis.py --open
 ```
 
 - No argument: newest session across Codex, OpenCode and Claude Code sessions of the current directory's project only (another project's Claude session is never picked silently; use `--session`). The chosen file is printed to stderr.
@@ -46,7 +46,7 @@ Publish as a private Artifact only if the user asks to share it.
 
 ## Add an agent
 
-Write `read_<agent>(path) -> phase_report.Transcript` in `adapters.py`: assistant turns (`Message` with first/last timestamp and `ToolUse` list), `result_ts[tool_call_id]`, and `UserEvent`s. Route tool names through `adapters.normalize` so the shell-command classifier applies. Add the agent to `find_transcript`, `detect` and `read` in `agent_timeline.py`, and add a fixture test with known phase seconds.
+Write `read_<agent>(path) -> phase_report.Transcript` in `adapters.py`: assistant turns (`Message` with first/last timestamp and `ToolUse` list), `result_ts[tool_call_id]`, and `UserEvent`s. Route tool names through `adapters.normalize` so the shell-command classifier applies. Add the agent to `find_transcript`, `detect` and `read` in `diagnosis.py`, and add a fixture test with known phase seconds.
 
 ## Notes
 

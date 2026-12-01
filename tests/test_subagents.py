@@ -97,7 +97,7 @@ def make_session(root: Path) -> Path:
 
 def render(session: Path, *extra: str) -> dict:
     out = Path(tempfile.mkdtemp()) / "t.html"
-    subprocess.run([sys.executable, str(SKILL / "agent_timeline.py"), str(session), "--out", str(out), *extra], check=True, capture_output=True)
+    subprocess.run([sys.executable, str(SKILL / "diagnosis.py"), str(session), "--out", str(out), *extra], check=True, capture_output=True)
     return json.loads(re.search(r"const D\s*=\s*(\{.*?\});\s*\n", out.read_text(), re.S).group(1))
 
 
@@ -120,7 +120,7 @@ class Session(unittest.TestCase):
 
 class Json(unittest.TestCase):
     def test_json_summary_feeds_the_micromanage_skill(self):
-        out = subprocess.run([sys.executable, str(SKILL / "agent_timeline.py"), str(ROOT / "examples" / "showcase" / "5a1c9e02.jsonl"),
+        out = subprocess.run([sys.executable, str(SKILL / "diagnosis.py"), str(ROOT / "examples" / "showcase" / "5a1c9e02.jsonl"),
                               "--out", str(Path(tempfile.mkdtemp()) / "t.html"), "--json", "--no-detail"],
                              check=True, capture_output=True, text=True).stdout
         data = json.loads(out)

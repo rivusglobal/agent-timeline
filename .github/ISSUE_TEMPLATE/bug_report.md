@@ -1,6 +1,6 @@
 ---
 name: Bug report
-about: The timeline is wrong, missing a session, or the script fails
+about: The diagnosis timeline is wrong or misses a session, or a micromanage-agents skill fails
 title: ''
 labels: bug
 assignees: ''

@@ -1,6 +1,6 @@
 ---
 name: Feature request
-about: A new agent, phase, view or suggestion
+about: A new agent, phase, view or suggestion for micromanage-agents
 title: ''
 labels: enhancement
 assignees: ''

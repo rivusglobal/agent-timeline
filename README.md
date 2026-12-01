@@ -1,10 +1,10 @@
-# agent-timeline
+# micromanage my agents
 
 Bring 10x speedup to your agents by micro-managing them.
 
-[![A 25 second demo: the headline number, the timeline, a zoom on the worst offender, and the minutes left to fix.](docs/assets/demo.gif)](https://rivusglobal.github.io/agent-timeline/)
+[![A 25 second demo: the headline number, the timeline, a zoom on the worst offender, and the minutes left to fix.](docs/assets/demo.gif)](https://rivusglobal.github.io/micromanage-agents/)
 
-[Live demo](https://rivusglobal.github.io/agent-timeline/) (hover, zoom, pin) · [MP4 of the animation](docs/assets/demo.mp4)
+[Live demo](https://rivusglobal.github.io/micromanage-agents/) (hover, zoom, pin) · [MP4 of the animation](docs/assets/demo.mp4)
 
 agent-timeline reads the log of a Claude Code, Codex CLI or OpenCode session and draws where the time went. Editing, tests, polling, git, subagents and the time the agent sat waiting for you each get a lane. You get one HTML file you can zoom and hover, plus a ranked list of what to change. It runs on your machine and sends nothing anywhere.
 
@@ -23,21 +23,21 @@ It ships two skills that work as a loop:
 You need Python 3.11 or newer. There is nothing to install.
 
 ```bash
-git clone https://github.com/rivusglobal/agent-timeline
-cd agent-timeline
+git clone https://github.com/rivusglobal/micromanage-agents
+cd micromanage-agents
 python3 skills/agent-timeline/agent_timeline.py examples/showcase/5a1c9e02.jsonl --open
 ```
 
 That opens the sample session described below. To read your own newest session, run the same script from your project folder without the path:
 
 ```bash
-python3 /path/to/agent-timeline/skills/agent-timeline/agent_timeline.py --open
+python3 /path/to/micromanage-agents/skills/agent-timeline/agent_timeline.py --open
 ```
 
 In Claude Code you can install it as a plugin instead. Send these as two prompts:
 
 ```
-/plugin marketplace add rivusglobal/agent-timeline
+/plugin marketplace add rivusglobal/micromanage-agents
 ```
 ```
 /plugin install agent-timeline@agent-timeline

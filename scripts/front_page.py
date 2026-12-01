@@ -7,9 +7,13 @@ HERO = (
     '<img src="assets/demo.gif" width="880" height="656" style="max-width:100%;height:auto;display:block;margin:0 0 18px" '
     'alt="A 25 second demo: the headline number, the timeline, a zoom on the worst offender, and the minutes left to fix.">'
 )
+OLD_TITLE, NEW_TITLE = "<title>agent-timeline</title>", "<title>micromanage my agents</title>"
+OLD_H1, NEW_H1 = "<h1>agent-timeline</h1>", "<h1>micromanage my agents</h1>"
 
 
 def front_page(demo_html: str) -> str:
     """The Pages front page: the demo report under the slogan and the animation."""
     assert demo_html.count(HEADER_END) == 1
-    return demo_html.replace(HEADER_END, HEADER_END + HERO)
+    page = demo_html.replace(HEADER_END, HEADER_END + HERO)
+    assert page.count(OLD_TITLE) == 1 and page.count(OLD_H1) == 1
+    return page.replace(OLD_TITLE, NEW_TITLE).replace(OLD_H1, NEW_H1)

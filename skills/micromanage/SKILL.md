@@ -14,10 +14,10 @@ Order matters: numbers, then the specific slow moments, then the audit of what t
 One session is an anecdote. Take the project's last 10 to 20 sessions (or the last week), run the tool on each and sum:
 
 ```bash
-python ../diagnosis/agent_timeline.py <session.jsonl> --json --no-detail
+python ../diagnosis/diagnosis.py <session.jsonl> --json --no-detail
 ```
 
-(Path relative to this skill's folder; in the repository `skills/diagnosis/agent_timeline.py`. Run it in one read-only subagent: it reads whole transcripts and prints a lot.)
+(Path relative to this skill's folder; in the repository `skills/diagnosis/diagnosis.py`. Run it in one read-only subagent: it reads whole transcripts and prints a lot.)
 
 Fields: `wall_s`, `phase_s` (seconds per phase), `human_waits` (`count`, `longest_s`, `top`: the five longest with a UTC `at`), `polling_top` (same shape), `subagents`, `critical_path` (`async_wait_s`, `all_done_s`, `woken_early_s`, `blockers`) and `parallelism` (`peak`, `average`, `dead_s`).
 

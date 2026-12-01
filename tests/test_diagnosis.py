@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SCRIPT = ROOT / "skills" / "diagnosis" / "agent_timeline.py"
+SCRIPT = ROOT / "skills" / "diagnosis" / "diagnosis.py"
 
 
 def build(*extra: str) -> tuple[dict, str]:
@@ -40,13 +40,13 @@ class Timeline(unittest.TestCase):
 
     def test_claude_project_folder_names_for_every_platform(self):
         sys.path.insert(0, str(SCRIPT.parent))
-        from agent_timeline import project_dir_name
+        from diagnosis import project_dir_name
         self.assertEqual(project_dir_name("C:\\Users\\me\\my app"), "C--Users-me-my-app")
         self.assertEqual(project_dir_name("/home/me/.config/my_app"), "-home-me--config-my-app")
 
     def test_short_durations_are_not_rounded_to_zero_minutes(self):
         sys.path.insert(0, str(SCRIPT.parent))
-        from agent_timeline import _hours
+        from diagnosis import _hours
         self.assertEqual([_hours(5), _hours(59.4), _hours(90), _hours(7200)], ["5 s", "59 s", "2 min", "2.0 h"])
 
     def test_since_counts_only_the_tail(self):
@@ -126,7 +126,7 @@ class Headline(unittest.TestCase):
 class Cursor(unittest.TestCase):
     def test_cursor_files_point_at_the_script(self):
         for rel in (".cursor/commands/diagnosis.md", ".cursor/rules/diagnosis.mdc"):
-            self.assertIn("agent_timeline.py", (ROOT / rel).read_text(), rel)
+            self.assertIn("diagnosis.py", (ROOT / rel).read_text(), rel)
         self.assertTrue((SCRIPT).is_file())
 
 

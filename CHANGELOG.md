@@ -8,6 +8,7 @@ All notable changes to this project. Format follows [Keep a Changelog](https://k
 - The project is called micromanage-agents everywhere (formerly agent-timeline); its two skills are `diagnosis` and `micromanage`. The README, front page, plugin and marketplace descriptions, SECURITY, CONTRIBUTING and issue templates use that name.
 - The README and the front page lead with "Find the time your agent wasted." The earlier speedup slogan is gone: nothing measured supports a speedup multiplier.
 - The README has a Limits section: the sample session is made up, "could be saved" is a heuristic, and which agents and platforms are untested on real logs.
+- The script is now `skills/diagnosis/diagnosis.py` (was `agent_timeline.py`), so no file keeps the old name. Update any command or alias that calls the old path, and re-copy `.cursor/commands/diagnosis.md` if you copied it before.
 - The demo animation and social preview name micromanage-agents, and the animation's install line now reads `/plugin marketplace add rivusglobal/micromanage-agents`.
 
 ## [0.2.0] - 2026-11-30

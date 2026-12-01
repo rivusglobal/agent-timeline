@@ -35,13 +35,13 @@ You need Python 3.11 or newer. There is nothing to install.
 ```bash
 git clone https://github.com/rivusglobal/micromanage-agents
 cd micromanage-agents
-python3 skills/diagnosis/agent_timeline.py examples/showcase/5a1c9e02.jsonl --open
+python3 skills/diagnosis/diagnosis.py examples/showcase/5a1c9e02.jsonl --open
 ```
 
 That opens the sample session described below. To read your own newest session, run the same script from your project folder without the path:
 
 ```bash
-python3 /path/to/micromanage-agents/skills/diagnosis/agent_timeline.py --open
+python3 /path/to/micromanage-agents/skills/diagnosis/diagnosis.py --open
 ```
 
 In Claude Code you can install it as a plugin instead. Send these as two prompts:
@@ -97,7 +97,7 @@ At the bottom, "How to deliver faster" lists the patterns it found, biggest savi
 
 The `micromanage` skill does not hand out a standard list of rules. It works in this order:
 
-1. **Measure** many sessions (`agent_timeline.py --json`), drop idle time and scheduler-started sessions.
+1. **Measure** many sessions (`diagnosis.py --json`), drop idle time and scheduler-started sessions.
 2. **Find the moments.** The JSON lists the longest human waits and polling stretches with a UTC timestamp. The skill opens the transcript there and classifies each wait: avoidable question, permission prompt, legitimate gate, finished and reported, stopped early, foreground wait, serial subagents.
 3. **Audit your setup first.** It reads your `CLAUDE.md`, rules, `settings.json` permissions and hooks and asks: is this cause already covered? If so, why did the wait still happen (vague wording, buried, contradicted, needs enforcement)? Does a rule or hook cause the wait?
 4. **Change the least.** A permission or hook beats editing a rule, and editing a rule beats adding one. Each finding names the evidence, the file and line that says what today, the exact change and an upper-bound saving. It asks before touching your files, and measures again a week later.
@@ -110,17 +110,17 @@ The transcript already has a timestamp on every message and tool result, so noth
 
 ## Options
 
-The script is `skills/diagnosis/agent_timeline.py`; run it from your project folder.
+The script is `skills/diagnosis/diagnosis.py`; run it from your project folder.
 
 ```bash
-python3 agent_timeline.py --open                  # newest session of this project
-python3 agent_timeline.py --agent claude|codex|opencode
-python3 agent_timeline.py --session <id-prefix>
-python3 agent_timeline.py path/to/session.jsonl --out timeline.html
-python3 agent_timeline.py --no-detail --open      # safe to share: phase names and durations only
-python3 agent_timeline.py --json                  # the numbers only, for the micromanage skill
-python3 agent_timeline.py --since 90m             # only the last 90 minutes (also 2h, 45s)
-python3 agent_timeline.py --card card.svg         # 1200x630 share card, numbers only
+python3 diagnosis.py --open                  # newest session of this project
+python3 diagnosis.py --agent claude|codex|opencode
+python3 diagnosis.py --session <id-prefix>
+python3 diagnosis.py path/to/session.jsonl --out timeline.html
+python3 diagnosis.py --no-detail --open      # safe to share: phase names and durations only
+python3 diagnosis.py --json                  # the numbers only, for the micromanage skill
+python3 diagnosis.py --since 90m             # only the last 90 minutes (also 2h, 45s)
+python3 diagnosis.py --card card.svg         # 1200x630 share card, numbers only
 ```
 
 | Agent | Where the log is | Timing |
@@ -129,7 +129,7 @@ python3 agent_timeline.py --card card.svg         # 1200x630 share card, numbers
 | Codex CLI | `~/.codex/sessions/**/rollout-*.jsonl` | per tool call (checked on hand-built fixtures only) |
 | OpenCode | `~/.local/share/opencode/opencode.db` | per assistant message |
 
-On Windows the same paths sit under your user folder (`%USERPROFILE%\.claude\projects`, `%USERPROFILE%\.codex\sessions`, `%USERPROFILE%\.local\share\opencode\opencode.db`). Claude Code names each project folder after the working directory with every character that is not a letter or digit turned into `-` (`C:\Users\me\app` becomes `C--Users-me-app`), and the script looks for that name. Run it as `py -3.13 agent_timeline.py`. This is from the agents' documented layout and unit tests of the folder name; it has not been run on a Windows machine yet, so if a path differs for you, pass the log file directly and open an issue.
+On Windows the same paths sit under your user folder (`%USERPROFILE%\.claude\projects`, `%USERPROFILE%\.codex\sessions`, `%USERPROFILE%\.local\share\opencode\opencode.db`). Claude Code names each project folder after the working directory with every character that is not a letter or digit turned into `-` (`C:\Users\me\app` becomes `C--Users-me-app`), and the script looks for that name. Run it as `py -3.13 diagnosis.py`. This is from the agents' documented layout and unit tests of the folder name; it has not been run on a Windows machine yet, so if a path differs for you, pass the log file directly and open an issue.
 
 ## Privacy
 

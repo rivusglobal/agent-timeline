@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SCRIPT = ROOT / "skills" / "diagnosis" / "agent_timeline.py"
+SCRIPT = ROOT / "skills" / "diagnosis" / "diagnosis.py"
 RUNNER = ROOT / "tests" / "support" / "run_page.js"
 SHOWCASE = ROOT / "examples" / "showcase" / "5a1c9e02.jsonl"
 

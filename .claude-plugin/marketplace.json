@@ -1,12 +1,12 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
   "name": "micromanage-agents",
-  "description": "One-click timeline of where an AI coding agent session's time went.",
+  "description": "Find the time your agent wasted. Two skills: diagnosis and micromanage.",
   "owner": { "name": "rivusglobal", "url": "https://github.com/rivusglobal" },
   "plugins": [
     {
       "name": "micromanage-agents",
-      "description": "Zoomable timeline of an agent session by phase: implementing, tests, polling, git, waiting on you.",
+      "description": "Find the time your agent wasted. diagnosis draws a zoomable timeline of a session by phase; micromanage finds why sessions stall and fixes your setup where it is at fault.",
       "version": "0.3.0",
       "source": "./",
       "category": "productivity"

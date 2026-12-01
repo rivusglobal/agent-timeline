@@ -129,7 +129,7 @@ def social(browser, total: str, wall: str) -> None:
       <div class="n">{total}</div>
       <p>of a {wall} agent session could have been saved.</p><small>an estimate, read from the session's own log</small>
       <div class="c"><img src="data:image/png;base64,{base64.b64encode(chart.read_bytes()).decode()}"></div>
-      <h2>diagnosis<br>Find the time your agent wasted.</h2>""")
+      <h2>micromanage-agents<br>Find the time your agent wasted.</h2>""")
     page.wait_for_load_state("load")
     page.screenshot(path=str(ASSETS / "social-preview.png"))
     ctx.close()
@@ -219,7 +219,7 @@ def story(browser, url: str, workdir: Path) -> Path:
           h.querySelector('#ht').textContent = 'of a ' + wall + ' agent session could have been saved.';
           document.body.appendChild(h);
           const c = document.createElement('div'); c.id = 'cta'; c.style.display = 'none';
-          c.innerHTML = '<b>diagnosis</b><b><i>Find the time your agent wasted.</i></b><code>/plugin marketplace add rivusglobal/diagnosis</code><span>It reads the session log on your machine and sends nothing anywhere.</span>';
+          c.innerHTML = '<b>micromanage-agents</b><b><i>Find the time your agent wasted.</i></b><code>/plugin marketplace add rivusglobal/micromanage-agents</code><span>It reads the session log on your machine and sends nothing anywhere.</span>';
           document.body.appendChild(c);
           const k = document.createElement('div'); k.id = 'cap'; document.body.appendChild(k);
           const t = document.createElement('div'); t.id = 'tick'; document.body.appendChild(t);

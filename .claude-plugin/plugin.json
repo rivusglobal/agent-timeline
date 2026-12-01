@@ -1,6 +1,6 @@
 {
   "name": "micromanage-agents",
   "version": "0.3.0",
-  "description": "Where did your agent session's time go? A zoomable, hoverable timeline of any Claude Code, Codex or OpenCode session.",
+  "description": "Find the time your agent wasted. diagnosis draws a zoomable timeline of a Claude Code, Codex or OpenCode session; micromanage finds why sessions stall and fixes your setup where it is at fault.",
   "author": { "name": "rivusglobal", "url": "https://github.com/rivusglobal" }
 }

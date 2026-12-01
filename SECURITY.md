@@ -2,7 +2,7 @@
 
 ## What this tool touches
 
-diagnosis reads your agent's session logs on your own machine (`~/.claude/projects`, `~/.codex/sessions`, `~/.local/share/opencode/opencode.db`, or a path you pass) and writes one HTML file. It makes no network calls, and the page it writes makes none. It never changes the logs.
+micromanage-agents reads your agent's session logs on your own machine (`~/.claude/projects`, `~/.codex/sessions`, `~/.local/share/opencode/opencode.db`, or a path you pass) and writes one HTML file. It makes no network calls, and the page it writes makes none. It never changes the logs. The `micromanage` skill proposes edits to your own `CLAUDE.md`, rules and settings and applies only the ones you accept.
 
 ## Reporting a vulnerability
 
@@ -14,3 +14,4 @@ In scope: a crafted transcript that makes the script run code, write outside the
 
 - Redaction is pattern based and **best effort**. Labels can still contain command lines and file names. Before you share a page, run with `--no-detail`: it leaves phase names and durations only.
 - A page made without `--no-detail` should be treated like your terminal history.
+- "No network calls" was checked by reading the imports and the demo page, not with a network monitor.

@@ -1,6 +1,6 @@
-# micromanage my agents
+# micromanage-agents
 
-Bring 10x speedup to your agents by micro-managing them.
+Find the time your agent wasted.
 
 ## demo
 
@@ -8,12 +8,20 @@ Bring 10x speedup to your agents by micro-managing them.
 
 [Live demo](https://rivusglobal.github.io/micromanage-agents/) (hover, zoom, pin) · [MP4 of the animation](docs/assets/demo.mp4)
 
-diagnosis reads the log of a Claude Code, Codex CLI or OpenCode session and draws where the time went. Editing, tests, polling, git, subagents and the time the agent sat waiting for you each get a lane. You get one HTML file you can zoom and hover, plus a ranked list of what to change. It runs on your machine and sends nothing anywhere.
+micromanage-agents (formerly agent-timeline) reads the log of a Claude Code, Codex CLI or OpenCode session and draws where the time went. Editing, tests, polling, git, subagents and the time the agent sat waiting for you each get a lane. You get one HTML file you can zoom and hover, plus a ranked list of what to change. It runs on your machine and sends nothing anywhere.
 
 It ships two skills that work as a loop:
 
 - **`diagnosis`** shows where a session's time went: the zoomable page, the ranked findings, the terminal summary.
 - **`micromanage`** finds why your sessions stall: it opens the slowest moments in your real transcripts, audits what your `CLAUDE.md`, rules, permissions and hooks already say, and changes your setup only where it is at fault. It then measures again. See [From the numbers to rules](#from-the-numbers-to-rules).
+
+## Limits
+
+- The sample session below is made up: 5.7 hours, nine subagents, and 49 minutes it says could be saved.
+- "Could be saved" is a rough heuristic, not a measured speedup.
+- It has run on 331 real Claude Code sessions without a crash.
+- Codex CLI and Windows are untested on real logs. OpenCode got light testing. Cursor transcripts cannot be drawn.
+- "Local only" was checked by reading the imports and the demo page, not with a network monitor.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-dark.png">
@@ -56,7 +64,7 @@ Cursor can run it, but it cannot be drawn: Cursor's own transcripts have no per-
 
 ## The sample session
 
-`examples/showcase` is made up. A lead agent migrates a billing service and farms work out to nine subagents over 5.7 hours. diagnosis estimates that 49 minutes of the 3.8 hours it can track could have been saved. The estimate counts overlapping findings once, so the items below do not add up to it.
+`examples/showcase` is made up. A lead agent migrates a billing service and farms work out to nine subagents over 5.7 hours. The `diagnosis` skill estimates that 49 minutes of the 3.8 hours it can track could have been saved. The estimate counts overlapping findings once, so the items below do not add up to it.
 
 | Finding | Estimated saving |
 |---|---|
@@ -101,6 +109,8 @@ See [skills/micromanage/SKILL.md](skills/micromanage/SKILL.md).
 The transcript already has a timestamp on every message and tool result, so nothing is instrumented. Each second goes to one phase. Model time before a call goes to that call's phase: a `pytest` run is local commands, `sleep` or a status poll is waiting, `git` and `gh` are git. Silence before your next prompt is human wait, silence before a hook or background result is async wait, and a gap over 30 minutes is idle. Compaction is carved out so no second is counted twice.
 
 ## Options
+
+The script is `skills/diagnosis/agent_timeline.py`; run it from your project folder.
 
 ```bash
 python3 agent_timeline.py --open                  # newest session of this project

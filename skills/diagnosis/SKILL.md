@@ -1,6 +1,6 @@
 ---
 name: diagnosis
-description: One-click zoomable timeline of where an AI coding agent session's time went by phase (implementing, local commands/tests, waiting/polling, git/PR, delegation, async wait, ...). Works for Claude Code, Codex CLI and OpenCode. Use when the user asks for a session timeline, time breakdown, "where did the time go", or runs /agent-timeline. Works in any repo.
+description: One-click zoomable timeline of where an AI coding agent session's time went by phase (implementing, local commands/tests, waiting/polling, git/PR, delegation, async wait, ...). Works for Claude Code, Codex CLI and OpenCode. Use when the user asks for a session timeline, time breakdown, "where did the time go", or runs /diagnosis. Works in any repo.
 ---
 
 # Session timeline
@@ -15,7 +15,7 @@ python ~/.claude/skills/diagnosis/agent_timeline.py --open
 
 - No argument: newest session across Codex, OpenCode and Claude Code sessions of the current directory's project only (another project's Claude session is never picked silently; use `--session`). The chosen file is printed to stderr.
 - `--agent claude|codex|opencode` limits discovery; `--session <id>` picks one (id prefix; full id for opencode).
-- Or pass a path: a `.jsonl` (format detected) or `opencode.db`. `--out FILE` sets the output; default is a fresh private (0600) `agent-timeline-*.html` made with `mkstemp` in the temp dir, never an existing or symlinked path. `--card FILE.svg` also writes a numbers-only share card.
+- Or pass a path: a `.jsonl` (format detected) or `opencode.db`. `--out FILE` sets the output; default is a fresh private (0600) `diagnosis-*.html` made with `mkstemp` in the temp dir, never an existing or symlinked path. `--card FILE.svg` also writes a numbers-only share card.
 
 ## Subagent views (Claude Code sessions with subagents)
 

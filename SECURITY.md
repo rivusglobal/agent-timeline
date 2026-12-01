@@ -2,7 +2,7 @@
 
 ## What this tool touches
 
-agent-timeline reads your agent's session logs on your own machine (`~/.claude/projects`, `~/.codex/sessions`, `~/.local/share/opencode/opencode.db`, or a path you pass) and writes one HTML file. It makes no network calls, and the page it writes makes none. It never changes the logs.
+diagnosis reads your agent's session logs on your own machine (`~/.claude/projects`, `~/.codex/sessions`, `~/.local/share/opencode/opencode.db`, or a path you pass) and writes one HTML file. It makes no network calls, and the page it writes makes none. It never changes the logs.
 
 ## Reporting a vulnerability
 

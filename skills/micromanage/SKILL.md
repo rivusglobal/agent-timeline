@@ -1,6 +1,6 @@
 ---
 name: micromanage
-description: Turn a diagnosis into standing orchestration rules so the agent stops stalling, stops asking avoidable questions and runs independent work in parallel. Use when the user says "micromanage", "speed up my agents", "why does the agent keep stopping", "orchestrate better", "make the agent not stop", or right after an agent-timeline run shows waits, polling or serial subagents.
+description: Turn a diagnosis into standing orchestration rules so the agent stops stalling, stops asking avoidable questions and runs independent work in parallel. Use when the user says "micromanage", "speed up my agents", "why does the agent keep stopping", "orchestrate better", "make the agent not stop", or right after an diagnosis run shows waits, polling or serial subagents.
 ---
 
 # Micromanage

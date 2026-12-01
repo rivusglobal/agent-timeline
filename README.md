@@ -8,7 +8,7 @@ Bring 10x speedup to your agents by micro-managing them.
 
 [Live demo](https://rivusglobal.github.io/micromanage-agents/) (hover, zoom, pin) · [MP4 of the animation](docs/assets/demo.mp4)
 
-agent-timeline reads the log of a Claude Code, Codex CLI or OpenCode session and draws where the time went. Editing, tests, polling, git, subagents and the time the agent sat waiting for you each get a lane. You get one HTML file you can zoom and hover, plus a ranked list of what to change. It runs on your machine and sends nothing anywhere.
+diagnosis reads the log of a Claude Code, Codex CLI or OpenCode session and draws where the time went. Editing, tests, polling, git, subagents and the time the agent sat waiting for you each get a lane. You get one HTML file you can zoom and hover, plus a ranked list of what to change. It runs on your machine and sends nothing anywhere.
 
 It ships two skills that work as a loop:
 
@@ -56,7 +56,7 @@ Cursor can run it, but it cannot be drawn: Cursor's own transcripts have no per-
 
 ## The sample session
 
-`examples/showcase` is made up. A lead agent migrates a billing service and farms work out to nine subagents over 5.7 hours. agent-timeline estimates that 49 minutes of the 3.8 hours it can track could have been saved. The estimate counts overlapping findings once, so the items below do not add up to it.
+`examples/showcase` is made up. A lead agent migrates a billing service and farms work out to nine subagents over 5.7 hours. diagnosis estimates that 49 minutes of the 3.8 hours it can track could have been saved. The estimate counts overlapping findings once, so the items below do not add up to it.
 
 | Finding | Estimated saving |
 |---|---|

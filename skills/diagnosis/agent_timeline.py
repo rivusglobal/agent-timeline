@@ -16,7 +16,7 @@ from __future__ import annotations
 import sys
 
 if sys.version_info < (3, 11):
-    sys.exit(f"agent-timeline needs Python 3.11 or newer (this is {sys.version_info.major}.{sys.version_info.minor}). Try python3.12 or python3.13.")
+    sys.exit(f"diagnosis needs Python 3.11 or newer (this is {sys.version_info.major}.{sys.version_info.minor}). Try python3.12 or python3.13.")
 
 import argparse
 import base64
@@ -187,7 +187,7 @@ def _meta_text(meta: dict[str, object], key: str, source: Path) -> str:
 
 
 def _note(text: str) -> None:
-    sys.stderr.write(f"agent-timeline: {text}\n")
+    sys.stderr.write(f"diagnosis: {text}\n")
 
 
 def _read_meta(meta_file: Path) -> tuple[str, str, str]:
@@ -494,7 +494,7 @@ def _write_page(html: str, out: Path | None) -> Path:
     if out is not None:
         out.write_text(html, encoding="utf-8")
         return out
-    fd, name = tempfile.mkstemp(prefix="agent-timeline-", suffix=".html")
+    fd, name = tempfile.mkstemp(prefix="diagnosis-", suffix=".html")
     with os.fdopen(fd, "w", encoding="utf-8") as handle:
         handle.write(html)
     return Path(name)
@@ -598,12 +598,12 @@ def main(argv: list[str] | None = None) -> int:
         agent, path = a.agent or detect(a.transcript), a.transcript
     else:
         agent, path = find_transcript(a.session, a.agent)
-    sys.stderr.write(f"agent-timeline: reading {agent} session {path}\n")
+    sys.stderr.write(f"diagnosis: reading {agent} session {path}\n")
     page = build(agent, path, a.session if agent == "opencode" else None, detail=not a.no_detail, since=a.since)
     if page.skipped_lines:
-        sys.stderr.write(f"agent-timeline: skipped {page.skipped_lines} unparseable line(s)\n")
+        sys.stderr.write(f"diagnosis: skipped {page.skipped_lines} unparseable line(s)\n")
     out = _write_page(render_html(page), a.out)
-    sys.stderr.write(f"agent-timeline: {headline(page)}\n")
+    sys.stderr.write(f"diagnosis: {headline(page)}\n")
     if a.card:
         a.card.write_text(render_card(page), encoding="utf-8")
         sys.stdout.write(f"{a.card}\n")

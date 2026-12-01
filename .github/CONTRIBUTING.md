@@ -24,4 +24,4 @@ Call the project micromanage-agents (the skills are `diagnosis` and `micromanage
 
 ## Demo media
 
-`docs/demo.html` (also `docs/index.html`, the GitHub Pages site), the stills, `docs/assets/demo.gif`, `demo.mp4`, `poster.png` and `social-preview.png` are all produced from the showcase session by `python scripts/make_assets.py` (needs Playwright with Chrome, `gifski` and `ffmpeg`). Regenerate them whenever the page changes and keep `demo.gif` under 8 MB. `docs/assets/social-preview.png` (1280x640) is the one to upload as the repository's social preview (Settings, General).
+`docs/demo.html` (also `docs/index.html`, the GitHub Pages site), the WebP stills, `docs/assets/demo.gif` (under 600 KB), `demo.mp4`, `poster.webp` and `social-preview.png` are all produced from the showcase session by `python scripts/make_assets.py` (needs Playwright with Chrome, Pillow, `gifski` and `ffmpeg`). Regenerate them whenever the page changes and keep `demo.gif` under 600 KB and each still under 100 KB. `docs/assets/social-preview.png` (1280x640) is the one to upload as the repository's social preview (Settings, General).

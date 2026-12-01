@@ -4,9 +4,11 @@ Find the time your agent wasted.
 
 ## demo
 
-[![A 25 second demo: the headline number, the timeline, a zoom on the worst offender, and the minutes left to fix.](docs/assets/demo.gif)](https://rivusglobal.github.io/micromanage-agents/)
+<a href="https://rivusglobal.github.io/micromanage-agents/"><img src="docs/assets/poster.webp" width="880" height="656" alt="The demo page zoomed into the worst offender: the same command run five times."></a>
 
 [Live demo](https://rivusglobal.github.io/micromanage-agents/) (hover, zoom, pin) · [MP4 of the animation](docs/assets/demo.mp4)
+
+[![A 19 second demo: the headline number, the timeline, a zoom on the worst offender, and the minutes left to fix.](docs/assets/demo.gif)](https://rivusglobal.github.io/micromanage-agents/)
 
 micromanage-agents (formerly agent-timeline) reads the log of a Claude Code, Codex CLI or OpenCode session and draws where the time went. Editing, tests, polling, git, subagents and the time the agent sat waiting for you each get a lane. You get one HTML file you can zoom and hover, plus a ranked list of what to change. It runs on your machine and sends nothing anywhere.
 
@@ -24,8 +26,8 @@ It ships two skills that work as a loop:
 - "Local only" was checked by reading the imports and the demo page, not with a network monitor.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-dark.png">
-  <img src="docs/assets/hero-light.png" alt="The report for the sample session: 49.2 minutes could be saved out of 3.81 hours tracked, a lane per phase, a parallelism strip and one row per subagent with the critical path in lime.">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-dark.webp">
+  <img src="docs/assets/hero-light.webp" width="880" height="920" alt="The report for the sample session: 49.2 minutes could be saved out of 3.81 hours tracked, a lane per phase, a parallelism strip and one row per subagent with the critical path in lime.">
 </picture>
 
 ## Try it
@@ -76,13 +78,13 @@ Cursor can run it, but it cannot be drawn: Cursor's own transcripts have no per-
 The critical path table shows who the lead was actually waiting on. The SDK subagent held it up for 16 minutes, more than anything else with a name.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/zoom-dark.png">
-  <img src="docs/assets/zoom-light.png" alt="Zoomed into the SDK subagent: five long runs of the same command, the lead's async wait underlined in lime where this subagent was the blocker.">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/zoom-dark.webp">
+  <img src="docs/assets/zoom-light.webp" width="880" height="544" alt="Zoomed into the SDK subagent: five long runs of the same command, the lead's async wait underlined in lime where this subagent was the blocker.">
 </picture>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/critical-path-dark.png">
-  <img src="docs/assets/critical-path-light.png" alt="The critical path table: each blocker, its type, how long the lead was blocked on it and its share of the async wait.">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/critical-path-dark.webp">
+  <img src="docs/assets/critical-path-light.webp" width="880" height="313" alt="The critical path table: each blocker, its type, how long the lead was blocked on it and its share of the async wait.">
 </picture>
 
 ## What the page shows

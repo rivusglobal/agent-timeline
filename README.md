@@ -12,7 +12,7 @@ agent-timeline reads the log of a Claude Code, Codex CLI or OpenCode session and
 
 It ships two skills that work as a loop:
 
-- **`agent-timeline`** shows where a session's time went: the zoomable page, the ranked findings, the terminal summary.
+- **`diagnosis`** shows where a session's time went: the zoomable page, the ranked findings, the terminal summary.
 - **`micromanage`** turns that diagnosis into standing rules for your agent (decide instead of asking, watch jobs instead of polling, launch independent work in parallel, split the critical path), then measures again so you see what changed. See [From the numbers to rules](#from-the-numbers-to-rules).
 
 <picture>
@@ -27,13 +27,13 @@ You need Python 3.11 or newer. There is nothing to install.
 ```bash
 git clone https://github.com/rivusglobal/micromanage-agents
 cd micromanage-agents
-python3 skills/agent-timeline/agent_timeline.py examples/showcase/5a1c9e02.jsonl --open
+python3 skills/diagnosis/agent_timeline.py examples/showcase/5a1c9e02.jsonl --open
 ```
 
 That opens the sample session described below. To read your own newest session, run the same script from your project folder without the path:
 
 ```bash
-python3 /path/to/micromanage-agents/skills/agent-timeline/agent_timeline.py --open
+python3 /path/to/micromanage-agents/skills/diagnosis/agent_timeline.py --open
 ```
 
 In Claude Code you can install it as a plugin instead. Send these as two prompts:
@@ -45,11 +45,11 @@ In Claude Code you can install it as a plugin instead. Send these as two prompts
 /plugin install micromanage-agents@micromanage-agents
 ```
 
-Then ask for `/agent-timeline`. For Cursor, link the skill folder once and copy the command:
+Then ask for `/diagnosis`. For Cursor, link the skill folder once and copy the command:
 
 ```bash
-ln -s "$PWD/skills/agent-timeline" ~/.cursor/skills/agent-timeline
-mkdir -p ~/.cursor/commands && cp .cursor/commands/agent-timeline.md ~/.cursor/commands/
+ln -s "$PWD/skills/diagnosis" ~/.cursor/skills/diagnosis
+mkdir -p ~/.cursor/commands && cp .cursor/commands/diagnosis.md ~/.cursor/commands/
 ```
 
 Cursor can run it, but it cannot be drawn: Cursor's own transcripts have no per-call timestamps.
@@ -134,4 +134,4 @@ Can it read Aider sessions? Not yet. Adding an agent takes one function; see [CO
 
 ## License
 
-MIT, see [LICENSE](LICENSE). The page embeds a subset of JetBrains Mono under the SIL Open Font License ([skills/agent-timeline/fonts/OFL.txt](skills/agent-timeline/fonts/OFL.txt)). Changes are in the [changelog](CHANGELOG.md).
+MIT, see [LICENSE](LICENSE). The page embeds a subset of JetBrains Mono under the SIL Open Font License ([skills/diagnosis/fonts/OFL.txt](skills/diagnosis/fonts/OFL.txt)). Changes are in the [changelog](CHANGELOG.md).

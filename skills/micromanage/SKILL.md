@@ -1,21 +1,21 @@
 ---
 name: micromanage
-description: Turn an agent-timeline measurement into standing orchestration rules so the agent stops stalling, stops asking avoidable questions and runs independent work in parallel. Use when the user says "micromanage", "speed up my agents", "why does the agent keep stopping", "orchestrate better", "make the agent not stop", or right after an agent-timeline run shows waits, polling or serial subagents.
+description: Turn a diagnosis into standing orchestration rules so the agent stops stalling, stops asking avoidable questions and runs independent work in parallel. Use when the user says "micromanage", "speed up my agents", "why does the agent keep stopping", "orchestrate better", "make the agent not stop", or right after an agent-timeline run shows waits, polling or serial subagents.
 ---
 
 # Micromanage
 
-agent-timeline shows where a session's time went. This skill turns those numbers into a few rules the agent follows from then on, then measures again. The aim is an agent that keeps working: it does not stop to ask what it could decide, does not idle on a job it could watch, and does not run in series what could run in parallel. Speedups differ by workload; only the second measurement says what you got.
+diagnosis shows where a session's time went. This skill turns those numbers into a few rules the agent follows from then on, then measures again. The aim is an agent that keeps working: it does not stop to ask what it could decide, does not idle on a job it could watch, and does not run in series what could run in parallel. Speedups differ by workload; only the second measurement says what you got.
 
 ## 1. Measure
 
 Run the timeline on the session to learn from (default: the newest session of this project) and read the numbers, not the page:
 
 ```bash
-python ../agent-timeline/agent_timeline.py --json --no-detail
+python ../diagnosis/agent_timeline.py --json --no-detail
 ```
 
-(The path is relative to this skill's folder; in the repository it is `skills/agent-timeline/agent_timeline.py`.)
+(The path is relative to this skill's folder; in the repository it is `skills/diagnosis/agent_timeline.py`.)
 
 `--session <id-prefix>` picks another session. The JSON has `wall_s`, `phase_s` (seconds per phase), `human_waits` (`count`, `longest_s`), `subagents`, `critical_path` (`async_wait_s`, `all_done_s`, `woken_early_s`, `blockers`) and `parallelism` (`peak`, `average`, `dead_s`). Tracked time is wall time minus `idle (long gap)`. Say these numbers to the user before changing anything.
 

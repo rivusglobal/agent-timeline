@@ -1,11 +1,11 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
-  "name": "agent-timeline",
+  "name": "micromanage-agents",
   "description": "One-click timeline of where an AI coding agent session's time went.",
   "owner": { "name": "rivusglobal", "url": "https://github.com/rivusglobal" },
   "plugins": [
     {
-      "name": "agent-timeline",
+      "name": "micromanage-agents",
       "description": "Zoomable timeline of an agent session by phase: implementing, tests, polling, git, waiting on you.",
       "version": "0.2.0",
       "source": "./",

@@ -126,6 +126,10 @@ class Json(unittest.TestCase):
         data = json.loads(out)
         self.assertEqual(data["subagents"], 9)
         self.assertAlmostEqual(data["human_waits"]["longest_s"], 20.3 * 60, delta=2)
+        top = data["human_waits"]["top"]
+        self.assertAlmostEqual(top[0]["secs"], data["human_waits"]["longest_s"], delta=0.01)
+        self.assertRegex(top[0]["at"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+00:00$")
+        self.assertNotIn("label", top[0])
         self.assertEqual(data["critical_path"]["blockers"][0]["label"], "blocker #1")
         self.assertNotIn("changelog", out)
         skill = (ROOT / "skills" / "micromanage" / "SKILL.md").read_text()

@@ -1,10 +1,12 @@
 """Rebuilds the demo page, the stills, the animated demo and the social image from made-up sessions.
 
-Needs Playwright with Chrome, plus ffmpeg on PATH (``pip install playwright``); the tool itself
-needs none of them. Reads only ``examples/``: nothing here touches a real session.
+Needs Playwright with Chrome and Pillow (``pip install playwright pillow``), plus ffmpeg and gifski on PATH;
+the tool itself needs none of them. README media stays light: stills are 880 px WebP, the poster is one static
+frame, the GIF is under 600 KB. Reads only ``examples/``: nothing here touches a real session.
 """
 
 import base64
+import io
 import math
 import shutil
 import subprocess
@@ -13,6 +15,7 @@ import tempfile
 from pathlib import Path
 
 from front_page import front_page
+from PIL import Image
 from playwright.sync_api import Page, sync_playwright
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -24,7 +27,9 @@ ASSETS = DOCS / "assets"
 VIEW_W = 1100
 FPS = 12
 OUT_W = 880
-GIF_FPS, GIF_W, GIF_COLORS = 6, 640, 32  # the README animation stays near 2 MB
+GIF_FPS, GIF_W, GIF_QUALITY = 6, 640, 25  # gifski; GIF_FPS must divide FPS. Keeps the README animation under 600 KB
+SPEED = 1.4  # the story is played 1.4x faster so the loop is short enough for that size
+SHOT_W, WEBP_QUALITY = 880, 80  # README column width; shots are taken at 2x and downsized
 CAPTION_CSS = """
 #cap{position:fixed;left:24px;bottom:24px;z-index:50;background:#0c0d0f;color:#ecece8;border:1px solid #3a3d42;
  font:700 17px/1.3 "JBM",ui-monospace,monospace;padding:10px 16px;opacity:0;white-space:nowrap}
@@ -58,6 +63,12 @@ def build_pages() -> Path:
     subprocess.run([sys.executable, str(TOOL), str(SESSION), "--out", str(DOCS / "demo.html")], check=True)
     (DOCS / "index.html").write_text(front_page((DOCS / "demo.html").read_text()), encoding="utf-8")
     return DOCS / "demo.html"
+
+
+def save_webp(png: bytes, path: Path, width: int = SHOT_W) -> None:
+    img = Image.open(io.BytesIO(png)).convert("RGB")
+    img = img.resize((width, round(img.height * width / img.width)), Image.LANCZOS)
+    img.save(path, "WEBP", quality=WEBP_QUALITY, method=6)
 
 
 def open_page(browser, url: str, scheme: str = "dark", height: int = 820, scale: float = 1):
@@ -102,12 +113,12 @@ def stills(browser, url: str) -> None:
         ctx, page = open_page(browser, url, scheme, height=1180, scale=2)
         f = facts(page)
         page.mouse.move(2, 2)
-        page.screenshot(path=str(ASSETS / f"hero-{scheme}.png"), clip={"x": 0, "y": 0, "width": VIEW_W, "height": 1150})
+        save_webp(page.screenshot(clip={"x": 0, "y": 0, "width": VIEW_W, "height": 1150}), ASSETS / f"hero-{scheme}.webp")
         set_view(page, *zoom_window(f))
         page.evaluate("([i, k]) => { pinned = -1; showSub(i, k); }", [f["sdk"], f["attempt"]])
-        page.screenshot(path=str(ASSETS / f"zoom-{scheme}.png"), clip={"x": 0, "y": f["top"] - 40, "width": VIEW_W, "height": 680})
+        save_webp(page.screenshot(clip={"x": 0, "y": f["top"] - 40, "width": VIEW_W, "height": 680}), ASSETS / f"zoom-{scheme}.webp")
         page.evaluate("() => { reset(); pinned = null; }")
-        page.locator("#critcard").screenshot(path=str(ASSETS / f"critical-path-{scheme}.png"))
+        save_webp(page.locator("#critcard").screenshot(), ASSETS / f"critical-path-{scheme}.webp")
         ctx.close()
 
 
@@ -229,8 +240,8 @@ def story(browser, url: str, workdir: Path) -> Path:
     st = Story(f)
     frames = workdir / "frames"
     frames.mkdir()
-    for i in range(int(st.END * FPS)):
-        page.evaluate(APPLY, st.at(i / FPS))
+    for i in range(int(st.END / SPEED * FPS)):
+        page.evaluate(APPLY, st.at(i * SPEED / FPS))
         page.screenshot(path=str(frames / f"f{i:04d}.png"))
     ctx.close()
     return frames
@@ -247,15 +258,15 @@ def encode(frames: Path) -> None:
     gif = ASSETS / "demo.gif"
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(FPS), "-i", str(frames / "f%04d.png"), "-vf", f"scale={OUT_W * 2 // 2}:-2",
                     "-c:v", "libx264", "-crf", "20", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(ASSETS / "demo.mp4")], check=True)
-    graph = (
-        f"[0:v]fps={GIF_FPS},scale={GIF_W}:-2:flags=lanczos,split[a][b];"
-        f"[a]palettegen=max_colors={GIF_COLORS}:stats_mode=diff[p];"
-        "[b][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle"
-    )
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(ASSETS / "demo.mp4"), "-filter_complex", graph, str(gif)], check=True)
-    poster = sorted(frames.glob("f*.png"))[int((Story.ZOOM + 4.4) * FPS)]
-    shutil.copy(poster, ASSETS / "poster.png")
-    print(f"gif {gif.stat().st_size / 1e6:.1f} MB, mp4 {(ASSETS / 'demo.mp4').stat().st_size / 1e6:.1f} MB")
+    sampled = frames.parent / "gif_frames"
+    sampled.mkdir()
+    for n, src in enumerate(sorted(frames.glob("f*.png"))[:: FPS // GIF_FPS]):
+        shutil.copy(src, sampled / f"g{n:04d}.png")
+    subprocess.run(["gifski", "--quiet", "--fps", str(GIF_FPS), "--width", str(GIF_W), "--quality", str(GIF_QUALITY), "-o", str(gif),
+                    *map(str, sorted(sampled.glob("g*.png")))], check=True)
+    poster = sorted(frames.glob("f*.png"))[int((Story.ZOOM + 4.4) / SPEED * FPS)]
+    save_webp(poster.read_bytes(), ASSETS / "poster.webp")
+    print(f"gif {gif.stat().st_size / 1e3:.0f} KB, mp4 {(ASSETS / 'demo.mp4').stat().st_size / 1e6:.1f} MB")
 
 
 def main() -> None:

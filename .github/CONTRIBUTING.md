@@ -4,7 +4,7 @@ Small, focused changes are easiest to merge. Run `python -m unittest discover -s
 
 ## Add an agent
 
-Write `read_<agent>(path) -> phase_report.Transcript` in `skills/agent-timeline/adapters.py`: assistant turns (`Message` with first and last timestamp and a `ToolUse` list), `result_ts[tool_call_id]`, and `UserEvent`s. Route tool names through `adapters.normalize`. Register the agent in `find_transcript`, `detect` and `read` in `agent_timeline.py`, and add a fixture test with known phase seconds, as `tests/test_subagents.py` does for a made-up session.
+Write `read_<agent>(path) -> phase_report.Transcript` in `skills/diagnosis/adapters.py`: assistant turns (`Message` with first and last timestamp and a `ToolUse` list), `result_ts[tool_call_id]`, and `UserEvent`s. Route tool names through `adapters.normalize`. Register the agent in `find_transcript`, `detect` and `read` in `agent_timeline.py`, and add a fixture test with known phase seconds, as `tests/test_subagents.py` does for a made-up session.
 
 ## Changing the numbers
 

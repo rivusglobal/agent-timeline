@@ -1,5 +1,5 @@
 ---
-name: agent-timeline
+name: diagnosis
 description: One-click zoomable timeline of where an AI coding agent session's time went by phase (implementing, local commands/tests, waiting/polling, git/PR, delegation, async wait, ...). Works for Claude Code, Codex CLI and OpenCode. Use when the user asks for a session timeline, time breakdown, "where did the time go", or runs /agent-timeline. Works in any repo.
 ---
 
@@ -10,7 +10,7 @@ Generates a self-contained interactive HTML (wheel zoom, drag pan, minimap, phas
 ## Run
 
 ```bash
-python ~/.claude/skills/agent-timeline/agent_timeline.py --open
+python ~/.claude/skills/diagnosis/agent_timeline.py --open
 ```
 
 - No argument: newest session across Codex, OpenCode and Claude Code sessions of the current directory's project only (another project's Claude session is never picked silently; use `--session`). The chosen file is printed to stderr.

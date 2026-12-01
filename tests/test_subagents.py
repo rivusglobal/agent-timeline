@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SKILL = ROOT / "skills" / "agent-timeline"
+SKILL = ROOT / "skills" / "diagnosis"
 sys.path.insert(0, str(SKILL))
 
 import phase_report as pr  # noqa: E402

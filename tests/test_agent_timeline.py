@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SCRIPT = ROOT / "skills" / "agent-timeline" / "agent_timeline.py"
+SCRIPT = ROOT / "skills" / "diagnosis" / "agent_timeline.py"
 
 
 def build(*extra: str) -> tuple[dict, str]:
@@ -125,7 +125,7 @@ class Headline(unittest.TestCase):
 
 class Cursor(unittest.TestCase):
     def test_cursor_files_point_at_the_script(self):
-        for rel in (".cursor/commands/agent-timeline.md", ".cursor/rules/agent-timeline.mdc"):
+        for rel in (".cursor/commands/diagnosis.md", ".cursor/rules/diagnosis.mdc"):
             self.assertIn("agent_timeline.py", (ROOT / rel).read_text(), rel)
         self.assertTrue((SCRIPT).is_file())
 

@@ -16,7 +16,7 @@ from front_page import front_page
 from playwright.sync_api import Page, sync_playwright
 
 ROOT = Path(__file__).resolve().parent.parent
-TOOL = ROOT / "skills" / "agent-timeline" / "agent_timeline.py"
+TOOL = ROOT / "skills" / "diagnosis" / "agent_timeline.py"
 SHOWCASE = ROOT / "examples" / "showcase"
 SESSION = SHOWCASE / "5a1c9e02.jsonl"
 DOCS = ROOT / "docs"

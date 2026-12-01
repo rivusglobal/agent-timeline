@@ -1,6 +1,6 @@
 {
   "name": "micromanage-agents",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Where did your agent session's time go? A zoomable, hoverable timeline of any Claude Code, Codex or OpenCode session.",
   "author": { "name": "rivusglobal", "url": "https://github.com/rivusglobal" }
 }

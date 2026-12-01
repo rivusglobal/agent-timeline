@@ -2,6 +2,8 @@
 
 Bring 10x speedup to your agents by micro-managing them.
 
+## demo
+
 [![A 25 second demo: the headline number, the timeline, a zoom on the worst offender, and the minutes left to fix.](docs/assets/demo.gif)](https://rivusglobal.github.io/micromanage-agents/)
 
 [Live demo](https://rivusglobal.github.io/micromanage-agents/) (hover, zoom, pin) · [MP4 of the animation](docs/assets/demo.mp4)

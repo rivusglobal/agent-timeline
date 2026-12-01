@@ -92,7 +92,7 @@ class Readme(unittest.TestCase):
             self.assertTrue((ROOT / path).is_file(), path)
 
     def test_demo_gif_stays_small(self):
-        self.assertLess((ROOT / "docs" / "assets" / "demo.gif").stat().st_size, 8_000_000)
+        self.assertLess((ROOT / "docs" / "assets" / "demo.gif").stat().st_size, 3_000_000)
 
 
 class Page(unittest.TestCase):

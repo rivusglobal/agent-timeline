@@ -36,7 +36,7 @@ class Timeline(unittest.TestCase):
             subprocess.run([sys.executable, str(ROOT / "scripts" / "make_sample.py"), str(sample)], check=True, capture_output=True)
             run = subprocess.run([sys.executable, str(SCRIPT), str(sample), "--out", str(out)], check=True, capture_output=True, text=True)
         self.assertEqual(run.stdout.strip(), str(out))  # stdout is still only the page path
-        self.assertIn("agent-timeline: 41 min tracked: 20 min waiting on you, 14 min idle on background work, ", run.stderr)
+        self.assertIn("diagnosis: 41 min tracked: 20 min waiting on you, 14 min idle on background work, ", run.stderr)
 
     def test_claude_project_folder_names_for_every_platform(self):
         sys.path.insert(0, str(SCRIPT.parent))

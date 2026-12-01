@@ -40,7 +40,7 @@ In Claude Code you can install it as a plugin instead. Send these as two prompts
 /plugin marketplace add rivusglobal/micromanage-agents
 ```
 ```
-/plugin install agent-timeline@agent-timeline
+/plugin install micromanage-agents@micromanage-agents
 ```
 
 Then ask for `/agent-timeline`. For Cursor, link the skill folder once and copy the command:

@@ -1,6 +1,6 @@
 """Rebuilds the demo page, the stills, the animated demo and the social image from made-up sessions.
 
-Needs Playwright with Chrome, plus gifski and ffmpeg on PATH (``pip install playwright``); the tool itself
+Needs Playwright with Chrome, plus ffmpeg on PATH (``pip install playwright``); the tool itself
 needs none of them. Reads only ``examples/``: nothing here touches a real session.
 """
 
@@ -24,6 +24,7 @@ ASSETS = DOCS / "assets"
 VIEW_W = 1100
 FPS = 12
 OUT_W = 880
+GIF_FPS, GIF_W, GIF_COLORS = 6, 640, 32  # the README animation stays near 2 MB
 CAPTION_CSS = """
 #cap{position:fixed;left:24px;bottom:24px;z-index:50;background:#0c0d0f;color:#ecece8;border:1px solid #3a3d42;
  font:700 17px/1.3 "JBM",ui-monospace,monospace;padding:10px 16px;opacity:0;white-space:nowrap}
@@ -244,9 +245,14 @@ def page_numbers(browser, url: str) -> tuple[str, str]:
 
 def encode(frames: Path) -> None:
     gif = ASSETS / "demo.gif"
-    subprocess.run(["gifski", "--fps", str(FPS), "--width", str(OUT_W), "--quality", "90", "-o", str(gif), *sorted(map(str, frames.glob("f*.png")))], check=True)
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(FPS), "-i", str(frames / "f%04d.png"), "-vf", f"scale={OUT_W * 2 // 2}:-2",
                     "-c:v", "libx264", "-crf", "20", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(ASSETS / "demo.mp4")], check=True)
+    graph = (
+        f"[0:v]fps={GIF_FPS},scale={GIF_W}:-2:flags=lanczos,split[a][b];"
+        f"[a]palettegen=max_colors={GIF_COLORS}:stats_mode=diff[p];"
+        "[b][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle"
+    )
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(ASSETS / "demo.mp4"), "-filter_complex", graph, str(gif)], check=True)
     poster = sorted(frames.glob("f*.png"))[int((Story.ZOOM + 4.4) * FPS)]
     shutil.copy(poster, ASSETS / "poster.png")
     print(f"gif {gif.stat().st_size / 1e6:.1f} MB, mp4 {(ASSETS / 'demo.mp4').stat().st_size / 1e6:.1f} MB")
